@@ -686,8 +686,8 @@ let
 	    label = "converged"
 	)
 
-	hline!(p1, [results2_2.act_err_converged], label = "actual error fro converged", linestyle = :dash, linewidth = 2)
-	hline!(p1, [results2_2.act_err_rough], label = "actual error fro rough", linestyle = :dash, linewidth = 2)
+	#hline!(p1, [results2_2.act_err_converged], label = "actual error for converged", linestyle = :dash, linewidth = 2, yscale = :log10)
+	#hline!(p1, [results2_2.act_err_rough], label = "actual error for rough", linestyle = :dash, linewidth = 2, yscale = :log10)
 end
 
 # ╔═╡ 4ed1f9ed-d404-4a1c-8613-652d1cdf9af5
@@ -1192,7 +1192,7 @@ md"""
 # ╟─c93bab99-81f2-4e28-adb6-33c890644ac7
 # ╠═9c630c72-27fb-4d46-a1fa-44802f12553d
 # ╟─4bd0d4f5-de56-4a8e-9c4d-36004073c411
-# ╟─a48ace23-d7e9-416d-bfac-ab3f636e0cd8
+# ╠═a48ace23-d7e9-416d-bfac-ab3f636e0cd8
 # ╟─9e431fe5-7b7c-4217-bbf3-861f3f6a0a2a
 # ╠═a78e1830-f205-4f7b-9d68-3d183af311ae
 # ╟─52f0babb-6ed4-4687-a2ed-27cb777a9482
