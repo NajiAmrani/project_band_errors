@@ -654,13 +654,13 @@ md"""
 
     **How do the energy and band energies converge for different functionals?**
 
-    The functionals are approximations of the exchange-correlation term ``E_{\text{xc}}`` in the Kohn-Sham equations. They account for the quantum many-body effects, namely exchange, which accounts for the Pauli exclusion keeping same-spin electrons apart (and removes the spurious self-repulsion of each electron), correlation, which accounts for the general electron repulsion, as the position of one electron affects the positions of the others, and the kinetic energy correction, which accounts for the difference in kinetic energy of interacting electrons compared to independent ones.
+    The functionals are approximations of the exchange-correlation term ``E_{\text{xc}}`` in the Kohn-Sham equations. They account for the quantum many-body effects, namely exchange, which accounts for the Pauli exclusion keeping same-spin electrons apart (and removes the spurious self-repulsion of each electron), correlation, which accounts for the correlated electron motion, as the position of one electron affects the positions of the others, and the kinetic energy correction, which accounts for the difference in kinetic energy of interacting electrons compared to independent ones.
 
     LDA (local density approximation), at each point it takes the electronic density ρ(r) and approximates ``E_{\text{xc}}`` as if the system was a uniform electron gas with exactly this density The total ``E_{\text{xc}}`` is then the integral over all r. However, since real materials are non-uniform, it systematically overbinds, giving lattice constants that are slightly too small.
 
     PBE (Perdew–Burke–Ernzerhof), a GGA (generalised gradient approximation), uses ∇ρ(r) in addition to ρ(r), so it can account for changes in the electronic density. It is slightly more expensive (and usually more accurate) than LDA, but in our experiments the run times of the two were comparable. PBE tends to overcorrect LDA's overbinding, giving slightly too large lattice constants, which for BaTiO₃ exaggerates the tetragonal distortion (along the vertical axis, c).
 
-    r2SCAN, a meta-GGA, additionally uses the kinetic energy density, built from the gradients of the orbitals themselves. This typically achieves higher accuracy, yet needs a substantially higher Ecut, since derivatives amplify the short-wavelength (high-frequency) components of the orbitals, which require more plane waves to represent. Its energy is also more sensitive to small errors in these quantities, which might explains its slower and less smooth convergence in our results.
+    r2SCAN, a meta-GGA, additionally uses the kinetic energy density, built from the gradients of the orbitals themselves. This typically achieves higher accuracy, yet needs a substantially higher Ecut, since derivatives amplify the short-wavelength (high-frequency) components of the orbitals, which require more plane waves to represent. Its energy is also more sensitive to small errors in these quantities, which might explain its slower and less smooth convergence in our results.
 
 
     **Converged parameters**
@@ -1031,7 +1031,7 @@ md"""
 
     **How does the geometry converge with Ecut and k-grid?**
 
-    For the lattice constant (a) only, the cutoff error dominates up to 30 Ha (at 20 Ha the error is still about 0.01 bohr for PBE and r2SCAN). The 2×2×2 grid never converges (error about 0.027 bohr at any cutoff), but from 3×3×3 on the k-grid barely makes a difference, since the volume depends mostly on how well the density is described, not on the Brillouin zone sampling. The error drops below 0.005 from 30 Ha (for LDA with at least 4×4×4), so the rough setting (30 Ha, 4×4×4) is already sufficient for a only. Seven r2SCAN runs failed, all at 10 Ha or with a 2×2×2 grid.
+    For the lattice constant (a) only, the cutoff error dominates up to 30 Ha (at 20 Ha the error is still about 0.01 bohr for PBE and r2SCAN). The 2×2×2 grid never converges (error about 0.027 bohr at any cutoff), but from 3×3×3 on the k-grid barely makes a difference. The error drops below 0.005 from 30 Ha (for LDA with at least 4×4×4), so the rough setting (30 Ha, 4×4×4) is already sufficient for a only. Seven r2SCAN runs failed, all at 10 Ha or with a 2×2×2 grid.
 
     For the full relaxation the k-grid becomes the limiting factor, while the cutoff converges already at 40 Ha (LDA) and 30 Ha (PBE). Compared to 6×6×6, the 3×3×3 and 4×4×4 grids are above the tolerance, and 5×5×5 is the smallest grid that works (difference about 0.0015). For r2SCAN only a few points are available, due to long computation time.
 
@@ -1066,7 +1066,7 @@ md"""
 
     **Which error dominates?**
 
-    The error coming from the functional is much larger than the discretisation error. LDA's lattice constant is off by 0.115 bohr and PBE's c/a by 0.048, which is 10–20 times the 0.005 tolerance we converged to. Refining Ecut or the k-grid further would therefore not bring the results closer to experiment, and the choice of functional matters far more than the numerical parameters.
+    The error coming from the functional is much larger than the discretisation error. LDA's lattice constant is off by 0.115 bohr and PBE's c/a by 0.048, which is 10–25 times the 0.005 tolerance we converged to. Refining Ecut or the k-grid further would therefore not bring the results closer to experiment, and the choice of functional matters far more than the numerical parameters.
 
     **Limitations**
 
