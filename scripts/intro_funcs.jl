@@ -19,6 +19,9 @@ using PlutoUI
 using Plots
 using ForwardDiff
 
+using Serialization
+
+
 println("dependencies added")
 
 
@@ -160,4 +163,48 @@ function relax_batio3_full(p0::ComponentVector;
     optim_result = optimize(Optim.only_fg!(fg!), to_relative(p0), method, options)
     (; p=from_relative(Optim.minimizer(optim_result)), optim_result)
     
+end
+
+function compute_actual_eig_errors(data_accurate, data_conv)
+    Ecut_acc = data_accurate.Ecut
+    Ecut_conv = data_conv.Ecut
+
+    p_accurate = batio3_tetragonal(; data_accurate.p_opt...)
+    p_converged = batio3_tetragonal(; data_conv.p_opt...)
+
+    kgrid_acc = if data_accurate.kgrid isa MonkhorstPack
+        data_accurate.kgrid
+    elseif data_accurate.kgrid isa Tuple && length(data_accurate.kgrid) == 3
+        MonkhorstPack(data_accurate.kgrid...)
+    else
+        data_accurate.kgrid
+    end
+
+    kgrid_conv = if data_conv.kgrid isa MonkhorstPack
+        data_conv.kgrid
+    elseif data_conv.kgrid isa Tuple && length(data_conv.kgrid) == 3
+        MonkhorstPack(data_conv.kgrid...)
+    else
+        data_conv.kgrid
+    end
+
+    functionals = PBE()
+    pseudopotentials = PseudoFamily("dojo.nc.sr.pbe.v0_4_1.standard.upf")
+    smearing = Smearing.Gaussian()
+    temperature = 1e-3
+    tol = 1e-8
+
+    model_acc = model_DFT(p_accurate; functionals, pseudopotentials, smearing, temperature)
+    basis_acc = PlaneWaveBasis(model_acc; kgrid=kgrid_acc, Ecut=Ecut_acc)
+    scfres_acc = self_consistent_field(basis_acc; tol)
+
+    model_conv = model_DFT(p_converged; functionals, pseudopotentials, smearing, temperature)
+    basis_conv = PlaneWaveBasis(model_conv; kgrid=kgrid_conv, Ecut=Ecut_conv)
+    scfres_converged = self_consistent_field(basis_conv; tol)
+
+    eig_conv_Γ = scfres_converged.eigenvalues[1]
+    eig_acc_Γ  = scfres_acc.eigenvalues[1]
+    n_compare  = min(length(eig_conv_Γ), length(eig_acc_Γ))
+
+    return abs.(eig_conv_Γ[1:n_compare] .- eig_acc_Γ[1:n_compare])
 end

@@ -1,30 +1,61 @@
+include("intro_funcs.jl")
 include("intro_vars.jl")
 
-params2_1 = let
 
-    Ecut_rough = 30    
-    Ecut_converged = 60
+
+params2_1 = let
+    # Request the data from the "converged" results from task 1
+    data_conv = open("full_geom_grid_results/PBE_E60_k5.jls", "r") do io
+        deserialize(io)
+    end
+
+    # Request the data from the reference configuration from task 1
+    data_accurate = open("full_geom_grid_results/PBE_E60_k6.jls", "r") do io
+        deserialize(io)
+    end
+
+    Ecut_rough = 30
+    Ecut_converged = data_conv.Ecut  # 60
 
     kgrid = MonkhorstPack(2, 2, 2)
 
-	# PBE model
+    # PBE model
     pseudopotentials = PseudoFamily("dojo.nc.sr.pbe.v0_4_1.standard.upf")
-	functionals = PBE()
-		
-	# the E_ref arrays are toylored to the E_cut used
-	multiplicators = [1.125, 1.25, 1.375, 1.5, 2.0, 2.5, 3.0]
-	Eref_array_rough = Ecut_rough .* multiplicators
-	Eref_array_converged = Ecut_converged .* multiplicators
+    functionals = PBE()
 
-	# we assume p to be perfect (should we use the same for all Ecuts?)
-	# this needs to be replaced by the p found after geom minimization
-	# for the converged paramters.
-	p = intro_relaxed 	
+    # E_ref arrays tailored to the E_cut used
+    multiplicators = [1.125, 1.25, 1.375, 1.5, 2.0, 2.5, 3.0]
+    Eref_array_rough = Ecut_rough .* multiplicators
+    Eref_array_converged = Ecut_converged .* multiplicators
 
-	model  = model_DFT(p; functionals, pseudopotentials, smearing=Smearing.Gaussian(), temperature=1e-3)
+    p_accurate = batio3_tetragonal(; data_accurate.p_opt...)
 
-	(; kgrid, Ecut_rough, Ecut_converged, Eref_array_rough, Eref_array_converged, model)
+    println("Params we use for this problem: Ecut_converged = $Ecut_converged; p = $(data_accurate.p_opt)")
 
+    model = model_DFT(
+        p_accurate;
+        functionals,
+        pseudopotentials,
+        smearing=Smearing.Gaussian(),
+        temperature=1e-3,
+    )
+
+    actual_eig_errors_Γ = run_or_load(
+        compute_actual_eig_errors,
+        data_accurate,
+        data_conv;
+        name="task2_1_actual_eig_errors",
+    )
+
+    (;
+        kgrid,
+        Ecut_rough,
+        Ecut_converged,
+        Eref_array_rough,
+        Eref_array_converged,
+        model,
+        actual_eig_errors_Γ,
+    )
 end
 
 
@@ -103,7 +134,7 @@ results2_1 = let
     )
 end
 
-
+# computing the actual errors of the eigenvalues
 
 
 
@@ -159,6 +190,41 @@ let
     p
 end
 
+# error estimate of first eigenvalue wrt Eref rough
+let
+    # First eigenvalue error estimate across Eref_array_rough (row 1 = band 1)
+    est_band1_rough = results2_1.estimate_rough[1, :]
+
+    # Actual error for the first eigenvalue at the Gamma point
+    # (assumes you have `actual_eig_errors_Γ` from your reference comparison, e.g. params2_1.actual_eig_errors_Γ[1])
+    act_err_band1 = params2_1.actual_eig_errors_Γ[1]
+
+    p = plot(
+        params2_1.Eref_array_rough,
+        est_band1_rough;
+        yscale = :log10,
+        marker = :circle,
+        linewidth = 2,
+        xlabel = "E_ref (Ha)",
+        ylabel = "Eigenvalue error (Ha)",
+        title = "Band 1 Γ-point error estimate vs E_ref (Ecut = $(params2_1.Ecut_rough))",
+        label = "Estimated error (band 1, rough Ecut)",
+        legend = :bottomright
+    )
+
+    hline!(
+        p,
+        [act_err_band1];
+        label = "Actual error (band 1)",
+        linestyle = :dash,
+        linewidth = 2
+    )
+
+    mkpath("plots")
+    savefig(p, "plots/task2_1_band1_error_rough.png")
+    p
+end
+
 let
     # Choose the E_ref from your convergence plot (e.g., 2.0 * Ecut_rough)
     chosen_Eref = 3.0 * params2_1.Ecut_rough
@@ -174,6 +240,7 @@ let
         @printf("Band %2d%-6s : %.6e Ha\n", band_idx, tag, est)
     end
 end
+
 
 
 # plotting for converged Ecut
@@ -229,6 +296,37 @@ let
 
     mkpath("plots")
     savefig(p, "plots/task2_1_max_residual_converged.png")
+    p
+end
+
+# error estimate of first eigenvalue wrt Eref rough
+let
+    est_band1_conv = results2_1.estimate_converged[1, :]
+    act_err_band1 = params2_1.actual_eig_errors_Γ[1]
+
+    p = plot(
+        params2_1.Eref_array_converged,
+        est_band1_conv;
+        yscale = :log10,
+        marker = :square,
+        linewidth = 2,
+        xlabel = "E_ref (Ha)",
+        ylabel = "Eigenvalue error (Ha)",
+        title = "Band 1 Γ-point error estimate vs E_ref (Ecut = $(params2_1.Ecut_converged))",
+        label = "Estimated error (band 1, converged Ecut)",
+        legend = :bottomright
+    )
+
+    hline!(
+        p,
+        [act_err_band1];
+        label = "Actual error (band 1)",
+        linestyle = :dash,
+        linewidth = 2
+    )
+
+    mkpath("plots")
+    savefig(p, "plots/task2_1_band1_error_converged.png")
     p
 end
 

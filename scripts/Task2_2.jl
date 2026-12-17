@@ -29,13 +29,13 @@ params_2_2 = let
 	kgrid = MonkhorstPack(2, 2, 2)
 	
 	Ecut_rough = 30
-	Ecut_converged = 30 		# to be changed
+	Ecut_converged = 60
 	
 	# used as a reference to get the actual error
 	Ecut_reference = round(1.25 * Ecut_converged)	
 		
 	# the E_ref arrays are toylored to the E_cut used
-	multiplicators = [1.0, 1.125, 1.25, 1.375, 1.5, 2.0, 2.5, 3.0]
+	multiplicators = [1.125, 1.25, 1.375, 1.5, 2.0, 2.5, 3.0]
 	Eref_array_rough = Ecut_rough .* multiplicators
 	Eref_array_converged = Ecut_converged .* multiplicators
 
@@ -73,7 +73,7 @@ function compute_results_2_2()
 	ρ_reference = run_or_load(
 		compute_reference_solution, 
 		basis_reference;
-		name="ref_for_actual_density_error"
+		name="task2_2_ref_for_actual_density_error"
 		)
 
 	# rough solution
@@ -112,17 +112,17 @@ function compute_results_2_2()
 	    push!(est_err_rough, norm_delta)
 	end
 
-	# for E_ref in params_2_2.Eref_array_converged
-	# 	norm_delta = run_or_load(
-    #         compute_norm_delta_rho;
-    #         E_ref = E_ref,
-    #         scf_res = scfres_converged,
-    #         name = "task2_2_compute_delta_rho_converged",
-    #         params = (;E_ref,)
-    #        )
+	for E_ref in params_2_2.Eref_array_converged
+		norm_delta = run_or_load(
+            compute_norm_delta_rho;
+            E_ref = E_ref,
+            scf_res = scfres_converged,
+            name = "task2_2_compute_delta_rho_converged",
+            params = (;E_ref,)
+           )
 	    
-	#     push!(est_err_converged, norm_delta)
-	# end
+	    push!(est_err_converged, norm_delta)
+	end
 
 	(;est_err_rough, est_err_converged, act_err_rough, act_err_converged)
 end
@@ -133,31 +133,43 @@ results2_2 = compute_results_2_2()
 
 # ****** plotting *******
 let
-	p1 = plot( 
-	    params_2_2.Eref_array_rough,
-	    results2_2.est_err_rough;
-	    #yscale = :log10,
-	    marker = :circle,
-	    xlabel = "E_ref",
-	    ylabel = "Estimated density error",
-	    label = "rough",
-	    title = "Estimated density error wrt E_ref"
-	)
-	
-	# plot!(
-	#     p1,
-	#     params_2_2.Eref_array_converged,
-	#     results2_2.est_err_converged;
-	#     #yscale = :log10,
-	#     marker = :square,
-	#     label = "converged"
-	# )
-
-	#hline!(p1, [results2_2.act_err_converged], label = "actual error for converged", linestyle = :dash, linewidth = 2, yscale = :log10)
-	#hline!(p1, [results2_2.act_err_rough], label = "actual error for rough", linestyle = :dash, linewidth = 2, yscale = :log10)
-
 	mkpath("plots")
-	savefig(p1, "plots/task2_2_error_plot.png")  # or .pdf / .svg	
+
+	# 1. Estimated density error vs E_ref for rough Ecut + exact error lines
+	p1 = plot(
+		params_2_2.Eref_array_rough,
+		results2_2.est_err_rough;
+		#yscale = :log10,
+		marker = :circle,
+		linewidth = 2,
+		xlabel = "E_ref (Ha)",
+		ylabel = "Density error (L2 norm)",
+		label = "Estimated error (rough Ecut = $(params_2_2.Ecut_rough))",
+		title = "Density error vs E_ref (rough Ecut = $(params_2_2.Ecut_rough))",
+		legend = :bottomright
+	)
+	hline!(p1, [results2_2.act_err_rough]; label = "Actual error (rough)", linestyle = :dash, linewidth = 2)
+	#hline!(p1, [results2_2.act_err_converged]; label = "Actual error (converged)", linestyle = :dot, linewidth = 2)
+	savefig(p1, "plots/task2_2_error_plot_rough.png")
+
+	# 2. Estimated density error vs E_ref for converged Ecut + exact error lines
+	p2 = plot(
+		params_2_2.Eref_array_converged,
+		results2_2.est_err_converged;
+		#yscale = :log10,
+		marker = :square,
+		linewidth = 2,
+		xlabel = "E_ref (Ha)",
+		ylabel = "Density error (L2 norm)",
+		label = "Estimated error (converged Ecut = $(params_2_2.Ecut_converged))",
+		title = "Density error vs E_ref (converged Ecut = $(params_2_2.Ecut_converged))",
+		legend = :bottomright
+	)
+	#hline!(p2, [results2_2.act_err_rough]; label = "Actual error (rough)", linestyle = :dash, linewidth = 2)
+	hline!(p2, [results2_2.act_err_converged]; label = "Actual error (converged)", linestyle = :dot, linewidth = 2)
+	savefig(p2, "plots/task2_2_error_plot_converged.png")
+
+	plot(p1, p2; layout = (1, 2), size = (1100, 450))
 end
 
 	
