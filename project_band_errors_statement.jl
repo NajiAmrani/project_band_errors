@@ -641,7 +641,7 @@ end
 
 # ╔═╡ 6ff6066c-54a2-41b7-8e09-d80f81c7a522
 md"""
-!!! tip "Answer: Task 1.1"
+!!! tip "Answer 1.1"
     **Setup**
 
     We ran SCF calculations for BaTiO₃ at the experimental geometry with LDA, PBE and r2SCAN, for cutoffs from 10 to 70 Ha and k-grids from 2×2×2 to 8×8×8. Errors are measured against the finest calculation (Ecut = 70 Ha, 8×8×8), for both the total energy per atom, and for the band energies at Γ measured relative to the highest occupied band.
@@ -834,6 +834,12 @@ function plot_geom_convergence(results, name)
         end
     end
 
+    for i in 1:size(errors, 1), j in 1:size(errors, 2)
+        isnan(errors[i, j]) && continue
+        txtcol = log_errors[i, j] < -6 ? :white : :black
+        annotate!(p, Ecut_grid[j], i + 1, text(@sprintf("%.0e", errors[i, j]),         11, txtcol))
+    end
+
     return p
 end
 end
@@ -995,6 +1001,13 @@ begin
                       color = :black, lw = 2, label = false)
             end
         end
+
+        for i in 1:size(errors, 1), j in 1:size(errors, 2)
+            isnan(errors[i, j]) && continue
+            txtcol = log_errors[i, j] < -6 ? :white : :black
+            annotate!(p, Ecut_grid[j], i + 1, text(@sprintf("%.0e", errors[i, j]),         11, txtcol))
+        end
+        
         return p
     end
 end
@@ -1007,6 +1020,58 @@ p_PBE_full = plot_full_geom_convergence(PBE_results_full, "PBE")
 
 # ╔═╡ 5d3e7e23-429b-46ad-84cf-4b6ab5302298
 p_r2SCAN_full = plot_full_geom_convergence(r2SCAN_results_full, "r2SCAN")
+
+# ╔═╡ 0fef2253-5875-4294-b717-484725e13baa
+md"""
+!!! tip "Answer 1.2"
+    **Setup**
+
+    We relaxed the geometry of BaTiO₃ with LDA, PBE and r2SCAN, starting each relaxation from the experimental structure. First only the lattice constant a was optimised (Ecut 10–70 Ha, k-grids 2×2×2 to 8×8×8, reference at 70 Ha and 8×8×8). Then all five parameters were optimised (a, c/a, zTi, zO1, zO2) for k-grids 3×3×3 to 6×6×6, increasing Ecut from 20 Ha in steps of 10 Ha until the structure stopped changing (until the three previous geometries all differed from the current one by less than 0.005 in every parameter). The geometry counts as converged when the largest change in any parameter is below 0.005. As is the notebook default for lattice optimisation, the modified kinetic energy (BlowupCHV) was switched on.
+
+
+    **How does the geometry converge with Ecut and k-grid?**
+
+    For the lattice constant (a) only, the cutoff error dominates up to 30 Ha (at 20 Ha the error is still about 0.01 bohr for PBE and r2SCAN). The 2×2×2 grid never converges (error about 0.027 bohr at any cutoff), but from 3×3×3 on the k-grid barely makes a difference, since the volume depends mostly on how well the density is described, not on the Brillouin zone sampling. The error drops below 0.005 from 30 Ha (for LDA with at least 4×4×4), so the rough setting (30 Ha, 4×4×4) is already sufficient for a only. Seven r2SCAN runs failed, all at 10 Ha or with a 2×2×2 grid.
+
+    For the full relaxation the k-grid becomes the limiting factor, while the cutoff converges already at 40 Ha (LDA) and 30 Ha (PBE). Compared to 6×6×6, the 3×3×3 and 4×4×4 grids are above the tolerance, and 5×5×5 is the smallest grid that works (difference about 0.0015). For r2SCAN only a few points are available, due to long computation time.
+
+
+    **Which parameters are needed for a converged geometry?**
+
+    The cheapest settings for which the geometry is within the 0.005 tolerance:
+
+    | Functional | Lattice constant (a) | Full relaxation |
+    |:--|:--:|:--:|
+    | LDA    | 30 Ha, 4×4×4 | 40 Ha, 5×5×5  |
+    | PBE    | 30 Ha, 3×3×3 | 30 Ha, 5×5×5  |
+    | r2SCAN | 30 Ha, 3×3×3 | not completed |
+
+    For r2SCAN, the full relaxations on the 5×5×5 and 6×6×6 grids are still running on the cluster, and only the 3×3×3 grid and two 4×4×4 points are available so far.
+
+
+      **How do these compare with the SCF parameters from Task 1.1?**
+
+    The geometry needs a lower cutoff than the energies (30–40 Ha instead of 60 Ha), since the 0.005 tolerance on the geometry is less strict than 1e-5 Ha/atom on the energy, but it needs the same k-grid (5×5×5). The rough setting (30 Ha, 4×4×4) is therefore sufficient for the lattice constant alone, but not for the full relaxation, where the 4×4×4 grid is too coarse.
+
+
+    **How do the functionals compare with experiment?**
+
+    | Functional | a     | c/a |
+    |:--|:--:|:--:|
+    | Experiment | 7.541 | 1.008 |
+    | LDA        | 7.426 | 1.012 |
+    | PBE        | 7.533 | 1.056 |
+
+    LDA underestimates the lattice constant by about 1.5%, which is expected from its tendency to overbind, but it still gives a c/a close to experiment. PBE gives a lattice constant close to experiment, but overestimates the elongation along c, and its atomic positions also deviate more, which is in agreement with the characteristics of the functionals.
+
+    **Which error dominates?**
+
+    The error coming from the functional is much larger than the discretisation error. LDA's lattice constant is off by 0.115 bohr and PBE's c/a by 0.048, which is 10–20 times the 0.005 tolerance we converged to. Refining Ecut or the k-grid further would therefore not bring the results closer to experiment, and the choice of functional matters far more than the numerical parameters.
+
+    **Limitations**
+
+    For the full relaxation there is no calculation at (70 Ha, 8×8×8), so each functional is compared only with its finest converged point (6×6×6), which is itself not exact. Moreover, the r2SCAN full relaxations are incomplete.
+"""
 
 # ╔═╡ 0628298f-2755-4be3-9d80-10ffd862f4c6
 md"""
@@ -1401,6 +1466,17 @@ begin
     grad_corr_results
 end
 
+# ╔═╡ 66c698ff-01f0-42af-92ad-c239b7724b29
+begin
+plabels = permutedims(collect(string.(propertynames(grad_corr_results[1].p_coarse))))
+E3  = [g.Ecut for g in grad_corr_results]
+δG3 = [collect(g.δG)[k] for g in grad_corr_results, k in 1:5]
+end
+
+# ╔═╡ ac392c67-9400-4cd1-98ec-cf98a4f8d938
+plot(E3, abs.(δG3); yscale=:log10, marker=:o, label=plabels,
+     xlabel="Ecut (Ha)", ylabel="|δG|", title="|δG(p)|")
+
 # ╔═╡ 8e1288c0-8fea-4200-a2b3-c9012586e982
 md"""
 Knowing $\mathbf{\delta G}$, we can ask how to propagate this error forward towards the structural parameters
@@ -1471,47 +1547,47 @@ md"""
 
 # ╔═╡ b47f2384-95b0-478d-b056-e82ee4d13aca
 md"""
-### Deriving ``p_*'(0)``
+!!! tip "Derivation of the structural correction"
 
-For a small increase ``h`` in the amount of gradient correction,
-
-```math
-p_*(\varepsilon+h)-p_*(\varepsilon) \approx h\,p_*'(\varepsilon).
-```
-
-Thus ``p_*'(0)`` gives the initial rate of change of the equilibrium geometry as we turn on the correction. Since the change in ``\varepsilon`` from no correction to the full correction is one, the first-order estimate of the change in geometry is ``p_*'(0)``.
-
-Along the equilibrium path, ``f(p_*(\varepsilon),\varepsilon)=0``. Differentiating with respect to ``\varepsilon`` gives
-
-```math
-\frac{\mathrm{d}}{\mathrm{d}\varepsilon} f(p_*(\varepsilon),\varepsilon)
-= D_p f(p_*(\varepsilon),\varepsilon)\,p_*'(\varepsilon)
-+ \partial_\varepsilon f(p_*(\varepsilon),\varepsilon)
-= 0.
-```
-
-Here ``D_p`` means differentiation with respect to the structural parameters ``p``, holding ``\varepsilon`` fixed. Since ``f`` has five components and ``p`` has five parameters, ``D_p f`` is a ``5\times5`` Jacobian.
-
-The first term therefore accounts for the change in geometry, and the second for the change in the amount of gradient correction at fixed geometry. Their sum is zero because ``f`` stays zero along the equilibrium path. Since ``\partial_\varepsilon f(p,\varepsilon)=\delta G(p)``, assuming
-``D_p f(p_*(\varepsilon),\varepsilon)`` is invertible, we obtain
-
-```math
-p_*'(\varepsilon)
-= -\bigl[D_p f(p_*(\varepsilon),\varepsilon)\bigr]^{-1}
-  \delta G(p_*(\varepsilon)).
-```
-
-Finally, evaluate at ``\varepsilon=0``. Since
-
-```math
-D_p f(p,\varepsilon) = D_p G(p) + \varepsilon\,D_p(\delta G)(p),
-```
-
-the second term vanishes and ``D_p f(p_*(0),0)=D_p G(p_*(0))``. Since ``G`` is the coarse energy gradient, ``D_p G`` is the Hessian of the coarse energy. Therefore,
-
-```math
-\boxed{p_*'(0) = -\bigl[D_p G(p_*(0))\bigr]^{-1}\delta G(p_*(0)).}
-```
+	For a small increase ``h`` in the amount of gradient correction,
+	
+	```math
+	p_*(\varepsilon+h)-p_*(\varepsilon) \approx h\,p_*'(\varepsilon).
+	```
+	
+	Thus ``p_*'(0)`` gives the initial rate of change of the equilibrium geometry as we turn on the correction. Since the change in ``\varepsilon`` from no correction to the full correction is one, the first-order estimate of the change in geometry is ``p_*'(0)``.
+	
+	Along the equilibrium path, ``f(p_*(\varepsilon),\varepsilon)=0``. Differentiating with respect to ``\varepsilon`` gives
+	
+	```math
+	\frac{\mathrm{d}}{\mathrm{d}\varepsilon} f(p_*(\varepsilon),\varepsilon)
+	= D_p f(p_*(\varepsilon),\varepsilon)\,p_*'(\varepsilon)
+	+ \partial_\varepsilon f(p_*(\varepsilon),\varepsilon)
+	= 0.
+	```
+	
+	Here ``D_p`` means differentiation with respect to the structural parameters ``p``, holding ``\varepsilon`` fixed. Since ``f`` has five components and ``p`` has five parameters, ``D_p f`` is a ``5\times5`` Jacobian.
+	
+	The first term therefore accounts for the change in geometry, and the second for the change in the amount of gradient correction at fixed geometry. Their sum is zero because ``f`` stays zero along the equilibrium path. Since ``\partial_\varepsilon f(p,\varepsilon)=\delta G(p)``, assuming
+	``D_p f(p_*(\varepsilon),\varepsilon)`` is invertible, we obtain
+	
+	```math
+	p_*'(\varepsilon)
+	= -\bigl[D_p f(p_*(\varepsilon),\varepsilon)\bigr]^{-1}
+	  \delta G(p_*(\varepsilon)).
+	```
+	
+	Finally, evaluate at ``\varepsilon=0``. Since
+	
+	```math
+	D_p f(p,\varepsilon) = D_p G(p) + \varepsilon\,D_p(\delta G)(p),
+	```
+	
+	the second term vanishes and ``D_p f(p_*(0),0)=D_p G(p_*(0))``. Since ``G`` is the coarse energy gradient, ``D_p G`` is the Hessian of the coarse energy. Therefore,
+	
+	```math
+	\boxed{p_*'(0) = -\bigl[D_p G(p_*(0))\bigr]^{-1}\delta G(p_*(0)).}
+	```
 """
 
 # ╔═╡ 481c325f-6fe2-45dc-a7cf-0f011fec4269
@@ -1563,55 +1639,12 @@ begin
     struct_corr_results
 end
 
-# ╔═╡ 409703a9-176e-461f-83e8-47c987e780b7
+# ╔═╡ aa258a14-ecee-4c61-adfa-6f9b3bd9a11a
 begin
-    pnames = collect(propertynames(grad_corr_results[1].p_coarse))
-    plabels = permutedims(string.(pnames))
-    E3 = [g.Ecut for g in grad_corr_results]
-    δG3 = [collect(g.δG)[k]       for g in grad_corr_results, k in 1:5]
-    pc3 = [collect(g.p_coarse)[k] for g in grad_corr_results, k in 1:5]
-    δp3 = [collect(s.δp)[k]       for s in struct_corr_results, k in 1:5]
-    pcorr3  = pc3 .+ δp3
-    actual3 = abs.(pc3 .- pc3[end:end, :])   # "actual" error vs Ecut 70
-    i3 = 1:length(E3)-1                       # drop Ecut 70
-end
-
-# ╔═╡ 962bb5ba-da75-4d65-9b5c-7a6f07867194
-plot(E3, abs.(δG3); yscale=:log10, marker=:o, label=plabels,
-     xlabel="Ecut (Ha)", ylabel="|δG|", title="Gradient error (PBE, k=4)")
-
-# ╔═╡ 51ccda54-b92b-4003-91f1-e34c8d5598b9
-begin
+    δp3 = [collect(s.δp)[k] for s in struct_corr_results, k in 1:5]
     plot(E3, abs.(δp3); yscale=:log10, marker=:o, label=plabels,
-         xlabel="Ecut (Ha)", ylabel="|δp|", title="Estimated error in relaxed parameters")
+         xlabel="Ecut (Ha)", ylabel="|δp|", title="|δp| = |p*'(0)|")
     hline!([0.005]; ls=:dash, color=:black, label="tolerance")
-end
-
-# ╔═╡ feee0d17-bad8-4f59-a20b-3849adef2c67
-plot([plot(E3[i3], [abs.(δp3[i3, k]) actual3[i3, k]]; yscale=:log10, marker=:o,
-           label=["estimated" "actual"], title=plabels[k], xlabel="Ecut (Ha)")
-      for k in 1:5]...; layout=(2, 3), size=(1200, 700))
-
-# ╔═╡ 474c93f6-1eff-4660-8cc9-d7342173d697
-plot([begin
-          plot(E3, [pc3[:, k] pcorr3[:, k]]; marker=:o, label=["uncorrected" "corrected"],
-               title=plabels[k], xlabel="Ecut (Ha)")
-          hline!([pc3[end, k]]; ls=:dash, color=:black, label="Ecut 70")
-      end for k in 1:5]...; layout=(2, 3), size=(1200, 700))
-
-# ╔═╡ 59601ff6-ffd4-4e0b-95ae-f15a74ec28c8
-begin
-    plot(E3[i3], abs.(δp3[i3, :]) ./ actual3[i3, :]; yscale=:log10, marker=:o, label=plabels,
-         xlabel="Ecut (Ha)", ylabel="estimated / actual", title="Effectivity of the error estimate")
-    hline!([1]; ls=:dash, color=:black, label=false)
-end
-
-# ╔═╡ 86d43441-7ac8-460b-b779-3c001e05b7e3
-let
-    t_study = sum(r.elapsed_time for r in full_geom_results if r.functional == "PBE" && r.nk == 4)
-    t_jac   = struct_corr_results[1].elapsed_time
-    bar(["Ecut study\n(PBE, k=4)", "Jacobian for δp\n(Ecut=30)"],
-        [t_study, t_jac] ./ 3600; ylabel="wall time (h)", legend=false, title="Cost")
 end
 
 # ╔═╡ f5a5651c-5fc7-4a6c-a051-823a4d2db05e
@@ -1913,11 +1946,11 @@ md"""
 # ╠═bb946a3d-be84-4fbd-8b96-30cd51f937e6
 # ╠═4c69cc97-8393-4e92-967c-a1d2b7b789a4
 # ╠═e76c03eb-5790-4846-9ed5-ee03785e7763
-# ╠═61c333b4-891c-4716-a814-9ea3be4d1f08
+# ╟─61c333b4-891c-4716-a814-9ea3be4d1f08
 # ╠═5d7a742b-a14c-4966-b4b9-e069214ea95b
 # ╠═aaf5a095-d6fd-43c1-a598-8153b27e7296
 # ╠═4eb9a4d8-060d-4f76-8a15-7f5bba172d87
-# ╠═97552ab6-d967-48c6-94eb-09d5ebc5e4fa
+# ╟─97552ab6-d967-48c6-94eb-09d5ebc5e4fa
 # ╠═a42f15be-25cc-41fa-9e4b-0742ff27eb40
 # ╠═29f72418-3b3b-4aea-bbc5-d8c17b9c47b5
 # ╠═dc502e74-54ea-4259-a3af-3f3d05dc3e6f
@@ -1925,16 +1958,17 @@ md"""
 # ╟─7653c7b4-3dd4-4c04-82e1-b31a684e78d0
 # ╠═d2f38c77-8125-4174-ac01-6285ccc29873
 # ╠═0674b590-e0b2-4aeb-839d-c45efb38f6fb
-# ╠═c9756bba-9838-4d4a-9d60-0a8bead8d19d
+# ╟─c9756bba-9838-4d4a-9d60-0a8bead8d19d
 # ╠═0f6a7c8c-353d-455c-8e5c-e5c9751b36f9
 # ╠═bc6e8cf1-7616-4fc5-95d9-15d03728f08f
 # ╠═f2da724c-9a35-4845-8873-b9f8eaab33f7
 # ╠═c552431d-73ce-4e22-ac83-ff0b599b5c10
 # ╠═37a8f564-1d7f-4b31-a8da-1dbaa84daf36
-# ╠═1eb0dc48-fec8-4431-a4f6-a35b929e9ff9
+# ╟─1eb0dc48-fec8-4431-a4f6-a35b929e9ff9
 # ╠═cca24193-78d3-47df-a6a0-a3498f2e886e
 # ╠═38b11217-8d64-43bb-bf48-ce25a1c3f175
 # ╠═5d3e7e23-429b-46ad-84cf-4b6ab5302298
+# ╟─0fef2253-5875-4294-b717-484725e13baa
 # ╟─0628298f-2755-4be3-9d80-10ffd862f4c6
 # ╠═bd40d8f5-4376-4c55-a6a0-5ba87a42518a
 # ╠═551581a6-1e93-4e7b-9dd9-097aa753d702
@@ -1969,18 +2003,14 @@ md"""
 # ╟─c7caf91b-6d1d-4f56-9a79-62be2bc507b3
 # ╠═7a271fe4-e596-4a85-87c4-52e40752fba9
 # ╠═85c743a6-3b7b-4c7b-985e-f7ae23124406
+# ╠═66c698ff-01f0-42af-92ad-c239b7724b29
+# ╠═ac392c67-9400-4cd1-98ec-cf98a4f8d938
 # ╟─8e1288c0-8fea-4200-a2b3-c9012586e982
 # ╟─a2468c41-f331-42a9-a3ce-7efdccb826d3
 # ╟─b47f2384-95b0-478d-b056-e82ee4d13aca
 # ╠═481c325f-6fe2-45dc-a7cf-0f011fec4269
 # ╠═4b6d54d2-008c-4dcd-b93c-388438ffe892
-# ╠═409703a9-176e-461f-83e8-47c987e780b7
-# ╠═962bb5ba-da75-4d65-9b5c-7a6f07867194
-# ╠═51ccda54-b92b-4003-91f1-e34c8d5598b9
-# ╠═feee0d17-bad8-4f59-a20b-3849adef2c67
-# ╠═474c93f6-1eff-4660-8cc9-d7342173d697
-# ╠═59601ff6-ffd4-4e0b-95ae-f15a74ec28c8
-# ╠═86d43441-7ac8-460b-b779-3c001e05b7e3
+# ╠═aa258a14-ecee-4c61-adfa-6f9b3bd9a11a
 # ╟─f5a5651c-5fc7-4a6c-a051-823a4d2db05e
 # ╟─2cff4248-4425-4d88-a52a-cb8e6db6e042
 # ╟─b92cb13e-564c-47c0-9ef9-8ead35870f0d
