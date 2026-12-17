@@ -1,4 +1,3 @@
-include("intro_funcs.jl")
 include("intro_vars.jl")
 
 
@@ -44,7 +43,7 @@ params2_1 = let
         compute_actual_eig_errors,
         data_accurate,
         data_conv;
-        name="task2_1_actual_eig_errors",
+        name="actual_eig_errors",
     )
 
     (;
@@ -91,24 +90,24 @@ results2_1 = let
                 if band_idx == 1
                     λ_cut_next = scfres.eigenvalues[1][band_idx+1]
                     residual_next = hamψ_Γ[:, band_idx+1] - λ_cut_next * ψ_ref[1][:, band_idx+1]
-                    gap = abs( abs(λ_cut - λ_cut_next) - norm(residual_next) ) 
+                    gap = abs(λ_cut - λ_cut_next) - norm(residual_next)
                 elseif band_idx == n_bands
                     λ_cut_prev = scfres.eigenvalues[1][band_idx-1]
                     residual_prev = hamψ_Γ[:, band_idx-1] - λ_cut_prev * ψ_ref[1][:, band_idx-1]
-                    gap = abs( abs(λ_cut - λ_cut_prev) - norm(residual_prev) )
+                    gap = abs(λ_cut - λ_cut_prev) - norm(residual_prev)
                 else
                     λ_cut_next = scfres.eigenvalues[1][band_idx+1]
                     λ_cut_prev = scfres.eigenvalues[1][band_idx-1]
                     residual_next = hamψ_Γ[:, band_idx+1] - λ_cut_next * ψ_ref[1][:, band_idx+1]
                     residual_prev = hamψ_Γ[:, band_idx-1] - λ_cut_prev * ψ_ref[1][:, band_idx-1]
                     gap = min(
-                        abs( abs(λ_cut - λ_cut_next) - norm(residual_next) ),
-                        abs( abs(λ_cut - λ_cut_prev) - norm(residual_prev) )
+                        abs(λ_cut - λ_cut_next) - norm(residual_next),
+                        abs(λ_cut - λ_cut_prev) - norm(residual_prev)
                     )
                 end
 
-                # Guard against non-positive gaps (see earlier note on gap <= 0)
-                eigen_error = gap > 0 ? (res_norm^2) / gap : NaN
+                # if the gaps are non positive, we use the bauer-fike estimation (which doesnt use the gap)
+                eigen_error = gap > 0 ? (res_norm^2) / gap : res_norm
                 push!(estimate_in_band, eigen_error)
             end
 
@@ -226,8 +225,8 @@ let
 end
 
 let
-    # Choose the E_ref from your convergence plot (e.g., 2.0 * Ecut_rough)
-    chosen_Eref = 3.0 * params2_1.Ecut_rough
+    # the choice of the Eref is explained in the discussions
+    chosen_Eref = 60
     idx = findfirst(==(chosen_Eref), params2_1.Eref_array_rough)
     @assert !isnothing(idx) "chosen_Eref = $chosen_Eref not found in Eref_array_rough"
 
@@ -332,7 +331,8 @@ end
 
 # Print Γ-point eigenvalue error estimates across bands for a chosen Eref (converged Ecut)
 let
-    chosen_Eref = 3.0 * params2_1.Ecut_converged
+    # the choice of Eref is explained in the discussions
+    chosen_Eref = 180
     idx = findfirst(==(chosen_Eref), params2_1.Eref_array_converged)
     @assert !isnothing(idx) "chosen_Eref = $chosen_Eref not found in Eref_array_converged"
 

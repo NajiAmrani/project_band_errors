@@ -25,11 +25,21 @@ end;
 
 
 params_2_2 = let
+	
+	# Request the data from the "converged" results from task 1
+    data_conv = open("full_geom_grid_results/PBE_E60_k5.jls", "r") do io
+        deserialize(io)
+    end
+
+    # Request the data from the reference configuration from task 1
+    data_accurate = open("full_geom_grid_results/PBE_E60_k6.jls", "r") do io
+        deserialize(io)
+    end
 
 	kgrid = MonkhorstPack(2, 2, 2)
-	
-	Ecut_rough = 30
-	Ecut_converged = 60
+
+    Ecut_rough = 30
+    Ecut_converged = data_conv.Ecut  # 60
 	
 	# used as a reference to get the actual error
 	Ecut_reference = round(1.25 * Ecut_converged)	
@@ -39,16 +49,15 @@ params_2_2 = let
 	Eref_array_rough = Ecut_rough .* multiplicators
 	Eref_array_converged = Ecut_converged .* multiplicators
 
-	# we assume p to be perfect (should we use the same for all Ecuts?)
-	# this needs to be replaced by the p found after geom minimization
-	# for the converged paramters.
-	p = intro_relaxed 	
 
+	p_accurate = batio3_tetragonal(; data_accurate.p_opt...)	
+
+	println("Params we use for this problem: Ecut_converged = $Ecut_converged; p = $(data_accurate.p_opt)")
 	# PBE model
 	pseudopotentials = PseudoFamily("dojo.nc.sr.pbe.v0_4_1.standard.upf")
 	functionals = PBE()
 	
-	model  = model_DFT(p; functionals, pseudopotentials, smearing=Smearing.Gaussian(), temperature=1e-3)
+	model  = model_DFT(p_accurate; functionals, pseudopotentials, smearing=Smearing.Gaussian(), temperature=1e-3)
 
 	(; kgrid, Ecut_rough, Ecut_converged, Ecut_reference, Eref_array_rough, Eref_array_converged, model)
 end
@@ -74,7 +83,7 @@ function compute_results_2_2()
 		compute_reference_solution, 
 		basis_reference;
 		name="task2_2_ref_for_actual_density_error"
-		)
+	)
 
 	# rough solution
 	println("calculating solution for rough")
@@ -107,7 +116,7 @@ function compute_results_2_2()
             scf_res = scfres_rough,
             name = "task2_2_compute_delta_rho_rough",
             params = (;E_ref,)
-           )
+        )
 	    
 	    push!(est_err_rough, norm_delta)
 	end
@@ -119,7 +128,7 @@ function compute_results_2_2()
             scf_res = scfres_converged,
             name = "task2_2_compute_delta_rho_converged",
             params = (;E_ref,)
-           )
+        )
 	    
 	    push!(est_err_converged, norm_delta)
 	end
