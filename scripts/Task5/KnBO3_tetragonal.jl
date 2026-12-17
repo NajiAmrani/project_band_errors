@@ -1,4 +1,6 @@
-function KnBO3_tetragonal(; a, c_over_a, z_Ti, z_O1, z_O2)
+knbo3_tetragonal(p::ComponentArray) = knbo3_tetragonal(; p...)
+
+function knbo3_tetragonal(; a, c_over_a, z_Ti, z_O1, z_O2)
     T = promote_type(typeof(a), typeof(c_over_a),
                      typeof(z_Ti), typeof(z_O1), typeof(z_O2))
     c = c_over_a * a

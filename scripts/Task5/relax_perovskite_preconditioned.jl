@@ -9,6 +9,7 @@ As seen in sheet2, the energy at low Ecut is shifted up by a Constant (w.r.t. re
 That means that the gradient and the hessian dont see a big change 
 
 """
+
 function relax_perovskite_preconditioned(p0::ComponentVector;
         Ecut, kgrid,
         Ecut_hess=15, kgrid_hess=(2, 2, 2),

@@ -1,6 +1,6 @@
 function compare_strategies(p0::ComponentVector;
         Ecut_fine, kgrid_fine,
-        Ecut_coarse=25, kgrid_coarse=(4, 4, 4),
+        Ecut_coarse=30, kgrid_coarse=(2, 2, 2),
         Ecut_hess=15, kgrid_hess=(2, 2, 2),
         optim_tol_fine=1e-4,
         ratios=[100.0, 30.0, 10.0, 3.0, 1.0],
@@ -8,6 +8,8 @@ function compare_strategies(p0::ComponentVector;
         functionals=PBE(),
         pseudopotentials=PseudoFamily("dojo.nc.sr.pbe.v0_4_1.standard.upf"),
         perovskite=:BaTiO3)
+
+    has_ref = (perovskite == :BaTiO3) && !isnothing(p_reference)
 
     # Execution times
     p1 = plot(xaxis=:log, xlabel="Ratio R (tol_coarse / tol_fine)",
@@ -17,9 +19,9 @@ function compare_strategies(p0::ComponentVector;
     p2 = plot(xaxis=:log, xlabel="Ratio R (tol_coarse / tol_fine)",
               ylabel="Stage 2 (Fine) iterations", title="Expensive L-BFGS Steps", legend=:top)
 
-    # Error relative to the reference p from task 1
+    # Error relative to the reference p from task 1 (only for BaTiO3)
     p3 = plot(xaxis=:log, yaxis=:log, xlabel="Ratio R (tol_coarse / tol_fine)",
-              ylabel="max |p - p_ref|", title="Final Accuracy", legend=:bottomright)
+              ylabel="max |p - p_ref|", title="Final Accuracy ($perovskite)", legend=:bottomright)
 
     # 1 = Only Ecut, 2 = Only kgrid, 3 = Both
     for case in 1:3
@@ -105,15 +107,15 @@ function compare_strategies(p0::ComponentVector;
             push!(times_prec, t_tot3)
             push!(iters_prec, res_f3.optim_result.iterations)
 
-            # Errors relative to p_reference
-            if isnothing(p_reference)
-                push!(err_std, NaN)
-                push!(err_adp, NaN)
-                push!(err_prec, NaN)
-            else
+            # Errors relative to p_reference (only when perovskite == :BaTiO3)
+            if has_ref
                 push!(err_std,  maximum(abs, p_opt1 - p_reference))
                 push!(err_adp,  maximum(abs, p_opt2 - p_reference))
                 push!(err_prec, maximum(abs, p_opt3 - p_reference))
+            else
+                push!(err_std, NaN)
+                push!(err_adp, NaN)
+                push!(err_prec, NaN)
             end
         end
 
@@ -129,12 +131,16 @@ function compare_strategies(p0::ComponentVector;
         plot!(p1, ratios, times_prec, marker=:utriangle, ls=:dot, lw=2, color=case, label="$base_label (Adp + Precond)")
         plot!(p2, ratios, iters_prec, marker=:utriangle, ls=:dot, lw=2, color=case, label="$base_label (Adp + Precond)")
 
-        if !isnothing(p_reference)
+        if has_ref
             plot!(p3, ratios, err_std,  marker=:diamond,   ls=:solid, lw=2, color=case, label="$base_label (Standard)")
             plot!(p3, ratios, err_adp,  marker=:diamond,   ls=:dash,  lw=2, color=case, label="$base_label (Adaptive)")
             plot!(p3, ratios, err_prec, marker=:utriangle, ls=:dot,   lw=2, color=case, label="$base_label (Adp + Precond)")
         end
     end
 
-    return plot(p1, p2, p3, layout=(1, 3), size=(1250, 420))
+    if perovskite == :BaTiO3
+        return plot(p1, p2, p3, layout=(1, 3), size=(1250, 420))
+    else
+        return plot(p1, p2, layout=(1, 2), size=(900, 400))
+    end
 end
