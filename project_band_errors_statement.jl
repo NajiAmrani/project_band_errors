@@ -31,9 +31,6 @@ begin
 	using Plots
 	using ForwardDiff
 	using Serialization
-
-	#custom
-	include("scripts/heavy_func.jl")
 end
 
 # ╔═╡ 436c0704-0cb9-444b-918f-4d26fc05268a
@@ -220,7 +217,7 @@ end
 # ╔═╡ d531968e-04a2-4f9b-a1c8-1be62018bf30
 function batio3_energy_and_gradient(p::ComponentVector;
         Ecut, kgrid, functionals, pseudopotentials, tol=1e-8,                     verbose=true, kinetic_blowup=BlowupCHV(), return_scfres=false)
-
+    
     system = batio3_tetragonal(p)
 
     model  = model_DFT(system; functionals, pseudopotentials, smearing=Smearing.Gaussian(), temperature=1e-3, kinetic_blowup)
@@ -308,15 +305,7 @@ In an actual application we would now run `relax_batio3_full` to relax the full 
 """
 
 # ╔═╡ e06f1089-56fe-409d-bd87-beb9895add85
-mingeo = run_or_load(
-    relax_batio3_a, 
-    p_experiment; 
-    Ecut = Ecut, 
-    kgrid = kgrid, 
-    pseudopotentials = pseudopotentials, 
-    functionals = functionals,
-    name="example_mingeo"
-)
+mingeo = relax_batio3_a(p_experiment; Ecut, kgrid, pseudopotentials, functionals)
 
 # ╔═╡ f724b839-2d27-45aa-a251-27462124de7f
 relaxed = batio3_tetragonal(; mingeo.p...)
@@ -377,9 +366,9 @@ begin
                         :Ba => "pseudos/Ba_v1.upf",
                         :Ti => "pseudos/Ti_v1.upf",
                         :O  => "pseudos/O_v2.upf")))
-
+    
     Ecut_grid = [10, 20, 30, 40, 50, 60, 70]
-
+    
     kpoints_param_grid = [MonkhorstPack(i, i, i) for i in 2:8]
 end
 
@@ -388,7 +377,7 @@ begin
 	E_per_atom_tol = 1e-5
 	band_eigenv_tol = 1e-4
 	scf_tol = 1e-8
-
+	
 	structure_exp = batio3_tetragonal(p_experiment)
 end
 
@@ -396,7 +385,7 @@ end
 # function that runs one SCF calculation for a given set of parameters
 # ; separates positional args from keyword args
 function run_param_case(; structure, Ecut, kgrid, functionals, pseudopotential, scf_tol, verbose=true)
-
+    
 	model = model_DFT(structure; functionals, pseudopotentials=pseudopotential,
                       smearing=Smearing.Gaussian(), temperature=1e-3)
 
@@ -452,7 +441,7 @@ begin
                     # save after each successful calculation
                     serialize(path * ".tmp", result)
                     mv(path * ".tmp", path; force=true)
-
+                
                 catch err
                     if err isa ErrorException && startswith(err.msg, "SCF not converged")
                         @warn "SCF not converged" name Ecut nk
@@ -477,23 +466,23 @@ begin
     r2SCAN_results = filter(r -> r.functional == "r2SCAN", grid_results)
 
     function plot_convergence(results, name)
-
+    
         tol_E = 1e-5
-
+    
         # reference energy at the finest grid
         E_ref = only(filter(r -> r.Ecut == 70 && r.nk == 8, results)).E_per_atom
-
+    
         # compute energy errors
         errors = fill(NaN, length(kpoints_param_grid), length(Ecut_grid))
-
+    
         for r in results
             i = r.nk - 1
             j = Int(r.Ecut / 10)
             errors[i, j] = abs(r.E_per_atom - E_ref)
         end
-
+    
         log_errors = log10.(max.(errors, 1e-12))
-
+    
         p = heatmap(
             Ecut_grid, 2:8, log_errors,
             c = :inferno,
@@ -505,27 +494,27 @@ begin
             yticks = 2:8,
             colorbar_title = "\nlog₁₀(error [Ha/atom])",
             size = (900, 600),
-
+    
             # fonts
             titlefont = font(18, :bold),
             guidefontsize = 14,
             tickfontsize = 12,
             colorbar_titlefontsize = 15,
             colorbar_tickfontsize = 12,
-
+    
             # spacing
             top_margin = 0Plots.mm,
             bottom_margin = 10Plots.mm,
             left_margin = 10Plots.mm,
             right_margin = 10Plots.mm
         )
-
+    
         # black outlines for converged cells
         for i in 1:size(errors, 1), j in 1:size(errors, 2)
             if !isnan(errors[i, j]) && errors[i, j] <= tol_E
                 x = Ecut_grid[j]
                 y = i + 1
-
+    
                 plot!(
                     p,
                     [x - 5, x + 5, x + 5, x - 5, x - 5],
@@ -537,6 +526,12 @@ begin
             end
         end
 
+        for i in 1:size(errors, 1), j in 1:size(errors, 2)
+            isnan(errors[i, j]) && continue
+            txtcol = log_errors[i, j] < -6 ? :white : :black
+            annotate!(p, Ecut_grid[j], i + 1, text(@sprintf("%.0e", errors[i, j]),         11, txtcol))
+        end
+    
         return p
     end
 end
@@ -619,6 +614,12 @@ begin
             end
         end
 
+        for i in 1:size(errors, 1), j in 1:size(errors, 2)
+            isnan(errors[i, j]) && continue
+            txtcol = log_errors[i, j] < -6 ? :white : :black
+            annotate!(p, Ecut_grid[j], i + 1, text(@sprintf("%.0e", errors[i, j]),         11, txtcol))
+        end
+
         return p
     end
 end
@@ -637,6 +638,58 @@ end
 begin
 	plot_band_convergence(r2SCAN_results, "r2SCAN")
 end
+
+# ╔═╡ 6ff6066c-54a2-41b7-8e09-d80f81c7a522
+md"""
+!!! tip "Answer: Task 1.1"
+    **Setup**
+
+    We ran SCF calculations for BaTiO₃ at the experimental geometry with LDA, PBE and r2SCAN, for cutoffs from 10 to 70 Ha and k-grids from 2×2×2 to 8×8×8. Errors are measured against the finest calculation (Ecut = 70 Ha, 8×8×8), for both the total energy per atom, and for the band energies at Γ measured relative to the highest occupied band.
+
+
+    **How do the energy and band energies converge?**
+
+    Up to 30 Ha the cutoff error dominates, a k-grid finer than 3×3×3 does not reduce the error. From 40 Ha on, the k-grid becomes the limit, and a fine k-grid is needed to go below 1e-5 Ha/atom. The band energies are more sensitive to the k-grid than the total energy. LDA and PBE behave almost identically. r2SCAN converges more slowly and less smoothly with the cutoff, and its band energies need at least 60 Ha.
+
+
+    **How do the energy and band energies converge for different functionals?**
+
+    The functionals are approximations of the exchange-correlation term ``E_{\text{xc}}`` in the Kohn-Sham equations. They account for the quantum many-body effects, namely exchange, which accounts for the Pauli exclusion keeping same-spin electrons apart (and removes the spurious self-repulsion of each electron), correlation, which accounts for the general electron repulsion, as the position of one electron affects the positions of the others, and the kinetic energy correction, which accounts for the difference in kinetic energy of interacting electrons compared to independent ones.
+
+    LDA (local density approximation), at each point it takes the electronic density ρ(r) and approximates ``E_{\text{xc}}`` as if the system was a uniform electron gas with exactly this density The total ``E_{\text{xc}}`` is then the integral over all r. However, since real materials are non-uniform, it systematically overbinds, giving lattice constants that are slightly too small.
+
+    PBE (Perdew–Burke–Ernzerhof), a GGA (generalised gradient approximation), uses ∇ρ(r) in addition to ρ(r), so it can account for changes in the electronic density. It is slightly more expensive (and usually more accurate) than LDA, but in our experiments the run times of the two were comparable. PBE tends to overcorrect LDA's overbinding, giving slightly too large lattice constants, which for BaTiO₃ exaggerates the tetragonal distortion (along the vertical axis, c).
+
+    r2SCAN, a meta-GGA, additionally uses the kinetic energy density, built from the gradients of the orbitals themselves. This typically achieves higher accuracy, yet needs a substantially higher Ecut, since derivatives amplify the short-wavelength (high-frequency) components of the orbitals, which require more plane waves to represent. Its energy is also more sensitive to small errors in these quantities, which might explains its slower and less smooth convergence in our results.
+
+
+    **Converged parameters**
+
+    For all three functionals we set the converged parameters as Ecut = 60 Ha with a 5×5×5 k-grid:
+
+    | Functional | Energy error (Ha/atom) | Band error (Ha) |
+    |:--|:--:|:--:|
+    | LDA    | 8.1e-6 | 8.5e-5 |
+    | PBE    | 8.3e-6 | 8.7e-5 |
+    | r2SCAN | 8.8e-6 | 8.5e-5 |
+
+    The band errors are close to the 1e-4 target. A 6×6×6 k-grid would bring them down to about 2e-5 Ha in case more margin was needed.
+
+
+    **Error at the rough parameters**
+
+    For the sake of comparison, we take coarse parameters to be Ecut = 30 Ha, and k-points 4×4×4. With these settings, for all three functionals the error is about 3e-3 Ha/atom in the energy and 4e-3 Ha in the band energies. That is two orders of magnitude above the targets, and it comes almost entirely from the low cutoff.
+
+
+    **Limitations**
+
+    The reference (70 Ha, 8×8×8) calculation is not exact, so errors close to it look smaller than they really are. The differences between the reference and its neighbouring calculations are a few 1e-6, below both targets, so the suggested parameters still hold. A stricter check would require a larger reference calculation.
+
+
+    **References**
+
+    [1] Y. Zhang, J. Sun, J. P. Perdew, X. Wu, *Comparative first-principles studies of prototypical ferroelectric materials by LDA, GGA, and SCAN meta-GGA*, Phys. Rev. B **96**, 035143 (2017). [doi:10.1103/PhysRevB.96.035143](https://doi.org/10.1103/PhysRevB.96.035143)
+"""
 
 # ╔═╡ 7653c7b4-3dd4-4c04-82e1-b31a684e78d0
 md"""
@@ -674,18 +727,18 @@ begin
     results_dir_geo = "geom_grid_results"
     mkpath(results_dir_geo)
     geom_results = NamedTuple[]
-
+    
     for (name, config) in pairs(functional_grid)
         for Ecut in Ecut_grid, (i, kgrid) in enumerate(kpoints_param_grid)
-
+    
             nk = i + 1
             path = joinpath(results_dir_geo, "$(name)_E$(Ecut)_k$(nk).jls")
-
+    
             if isfile(path)
                 result = deserialize(path)
             else
                 @info "Running geometry optimisation" name Ecut nk
-
+    
                 try
                     case = run_geom_case(;
                         Ecut,
@@ -695,23 +748,23 @@ begin
                         scf_tol,
                         verbose=true
                     )
-
+                    
                     result = (; functional=String(name), nk, case...,
                     status=case.converged ? "converged" : "optim_failed")
-
+    
                     serialize(path * ".tmp", result)
                     mv(path * ".tmp", path; force=true)
-
+    
                 catch err
                     @warn "Geometry optimisation failed" name Ecut nk exception=(err, catch_backtrace())
                     continue
                 end
             end
-
+    
             push!(geom_results, result)
         end
     end
-
+    
     geom_results
 end
 
@@ -844,7 +897,7 @@ begin
                     result = deserialize(path)
                 elseif !run_missing_full
                     continue
-
+                    
                 else
                     @info "Running full geometry optimisation" name Ecut nk
 
@@ -906,22 +959,22 @@ begin
     PBE_results_full = filter(r -> r.functional == "PBE", full_geom_results)
     LDA_results_full = filter(r -> r.functional == "LDA", full_geom_results)
     r2SCAN_results_full = filter(r -> r.functional == "r2SCAN", full_geom_results)
-
+    
     function plot_full_geom_convergence(results, name)
         ok = filter(r -> r.converged && !ismissing(r.p_opt), results)
-
+    
         # reference: finest converged point available (largest k, then Ecut)
         p_ref = argmax(r -> (r.nk, r.Ecut), ok).p_opt
-
+    
         errors = fill(NaN, length(kpoints_param_grid), length(Ecut_grid))
         for r in ok
             i = r.nk - 1
             j = Int(r.Ecut / 10)
             errors[i, j] = maximum(abs.(r.p_opt - p_ref))
         end
-
+    
         log_errors = log10.(max.(errors, 1e-12))
-
+    
         p = heatmap(
             Ecut_grid, 2:8, log_errors,
             c = :inferno, clims = (-12, 0),
@@ -934,7 +987,7 @@ begin
             top_margin = 0Plots.mm, bottom_margin = 10Plots.mm,
             left_margin = 10Plots.mm, right_margin = 10Plots.mm
         )
-
+    
         for i in 1:size(errors, 1), j in 1:size(errors, 2)
             if !isnan(errors[i, j]) && errors[i, j] < geom_tol
                 x = Ecut_grid[j]; y = i + 1
@@ -1158,119 +1211,6 @@ md"""
     How do your `Eref` values from this task compare to Task 2.1? Rationalise this outcome.
 """
 
-# ╔═╡ 055d2b4e-6bea-41ee-a9b7-1c5e1eea6587
-params_2_2 = let
-
-	kgrid = (2, 2, 2)
-	
-	Ecut_rough = 30
-	Ecut_converged = 30 		# to be changed
-	
-	#used as a reference to get the actual error
-	Ecut_reference = round(1.25 * Ecut_converged)	
-		
-	# the E_ref arrays are toylored to the E_cut used
-	moltiplicators = [2.0, 2.1, 2.2, 2.3, 2.5, 3.0, 3.5]
-	Eref_array_rough = Ecut_rough .* moltiplicators
-	Eref_array_converged = Ecut_converged .* moltiplicators
-
-	# we assume p to be perfect (should we use the same for all Ecuts?)
-	# this needs to be replaced by the p found after geom minimization
-	# for the converged paramters.
-	p = relaxed 	
-
-	# PBE model
-	pseudopotentials = PseudoFamily("dojo.nc.sr.pbe.v0_4_1.standard.upf")
-	functionals = PBE()
-	
-	model  = model_DFT(p; functionals, pseudopotentials, smearing=Smearing.Gaussian(), temperature=1e-3)
-
-	(; kgrid, Ecut_rough, Ecut_converged, Ecut_reference, Eref_array_rough, Eref_array_converged, model)
-	
-end;
-
-# ╔═╡ 07abf477-595f-4939-8217-3a83cb24c24d
-function compute_reference_solution(basis)
-	scfres_reference =  self_consistent_field(basis; tol=1e-8)
-	return scfres_reference.ρ
-end
-
-# ╔═╡ af9660d4-d88c-4d8c-b7f2-ba4c207d9367
-results2_2 = let
-
-	# compute reference density for actual error calculation
-	basis_reference = PlaneWaveBasis(params_2_2.model; kgrid=params_2_2.kgrid, Ecut=params_2_2.Ecut_reference)
-	ρ_reference = run_or_load(compute_reference_solution, basis_reference;
-								name="ref_for_actual_density_error")
-
-	#*** not sure this is needed
-	#refinement_reference = refine_scfres(round_occupation(scfres_reference), basis_reference)
-	#est_err_reference = norm_l2(basis_reference, refinement_reference.δρ)
-	#***
-	
-	# rough solution
-	basis_rough = PlaneWaveBasis(params_2_2.model; kgrid=params_2_2.kgrid, Ecut=params_2_2.Ecut_rough)
-	scfres_rough = self_consistent_field(basis_rough; tol=1e-8)
-
-	# converged solution
-	basis_converged = PlaneWaveBasis(params_2_2.model; kgrid=params_2_2.kgrid, Ecut=params_2_2.Ecut_converged)
-	scfres_converged = self_consistent_field(basis_converged; tol=1e-8)
-
-
-	#the actual error doesn't depend on Eref, only on E_reference
-	# actual rough error
-	ρ_rough_in_reference_basis = DFTK.transfer_density(scfres_rough.ρ, basis_rough, basis_reference)
-	act_err_rough = norm_l2(basis_reference, ρ_rough_in_reference_basis - ρ_reference)
-	# actual converged error
-	ρ_converged_in_reference_basis = DFTK.transfer_density(scfres_converged.ρ, basis_converged, basis_reference)
-	act_err_converged = norm_l2(basis_reference, ρ_converged_in_reference_basis - ρ_reference)
-	
-	est_err_rough=Float64[]
-	est_err_converged=Float64[]
-
-	print("everything before done\n")
-
-	for E_ref in params_2_2.Eref_array_rough
-	    basis_ref=PlaneWaveBasis(params_2_2.model; kgrid=params_2_2.kgrid, Ecut=E_ref)
-	    refinement_rough = refine_scfres(round_occupation(scfres_rough), basis_ref)
-	    push!(est_err_rough, norm_l2(basis_ref, refinement_rough.δρ))
-	end
-
-	for E_ref in params_2_2.Eref_array_converged
-	    basis_ref=PlaneWaveBasis(params_2_2.model; kgrid=params_2_2.kgrid, Ecut=E_ref)
-	    refinement_converged = refine_scfres(round_occupation(scfres_converged), basis_ref)
-	    push!(est_err_converged, norm_l2(basis_ref, refinement_converged.δρ))
-	end
-
-	(;est_err_rough, est_err_converged, act_err_rough, act_err_converged)
-end
-
-# ╔═╡ 98069eca-c0cc-4a3c-b000-e7e6854790f2
-let
-	p1 = plot( 
-	    params_2_2.Eref_array_rough,
-	    results2_2.est_err_rough;
-	    #yscale = :log10,
-	    marker = :circle,
-	    xlabel = "E_ref",
-	    ylabel = "Estimated error",
-	    label = "rough",
-	    title = "Estimated error vs E_ref"
-	)
-	
-	plot!(
-	    p1,
-	    params_2_2.Eref_array_converged,
-	    results2_2.est_err_converged;
-	    #yscale = :log10,
-	    marker = :square,
-	    label = "converged"
-	)
-
-	#hline!(p1, [results2_2.act_err_converged], label = "actual error for converged", linestyle = :dash, linewidth = 2, yscale = :log10)
-	#hline!(p1, [results2_2.act_err_rough], label = "actual error for rough", linestyle = :dash, linewidth = 2, yscale = :log10)
-end
-
 # ╔═╡ 4ed1f9ed-d404-4a1c-8613-652d1cdf9af5
 md"""
 With such a $\delta \rho$ at hand we are able to compute a new Hamiltonian $\mathcal{H}_k(\rho_\text{ref}) = \mathcal{H}_k(\rho + \delta\rho)$,
@@ -1310,54 +1250,6 @@ md"""
 
 	You should overall find that band structure errors are small when you use the converged cutoff. What is the situation for the reduced cutoff ? How does this estimate perform ?
 """
-
-# ╔═╡ e221fb8e-dcf0-405a-9723-ce1ff95a8306
-result_2_3 = let
-
-	# rough solution
-	basis_rough = PlaneWaveBasis(params_2_2.model; kgrid=params_2_2.kgrid, Ecut=params_2_2.Ecut_rough)
-	scfres_rough = self_consistent_field(basis_rough; tol=1e-8)
-
-	# converged solution
-	basis_converged = PlaneWaveBasis(params_2_2.model; kgrid=params_2_2.kgrid, Ecut=params_2_2.Ecut_converged)
-	scfres_converged = self_consistent_field(basis_converged; tol=1e-8)
-
-	error = Float64[]
-
-	for E_ref in params_2_2.Eref_array_rough
-		
-	    basis_ref=PlaneWaveBasis(params_2_2.model; kgrid=params_2_2.kgrid, Ecut=E_ref)
-	    refinement_rough = refine_scfres(round_occupation(scfres_rough), basis_ref)
-
-		ρ_ref = refinement_rough.ρ + refinement_rough.δρ
-		
-		# Build the new hamiltonian
-		ham_refin = Hamiltonian(basis_ref; ρ=ρ_ref)
-		# ψ_ref is of zise (n_G, n_bands)
-		ψΓ_ref = refinement_rough.ψ[1]
-		hamψ_Γ = ham_refin[1] * ψΓ_ref
-		# we take the real part, hamiltonian is hermetian but because of floating-point artithmetic there can be a very small imaginary part, which we can just remove
-		δϵ = [real(dot(ψΓ_ref[:, n], hamψ_Γ[:, n])) for n in axes(ψΓ_ref, 2)] 
-		
-	    push!(error, δϵ[1])
-	end
-	
-	error
-end
-
-# ╔═╡ 8293b54b-d119-4fba-a337-b69efadf0ea6
-let
-	p1 = plot( 
-	    params_2_2.Eref_array_rough,
-	    result_2_3;
-	    #yscale = :log10,
-	    marker = :circle,
-	    xlabel = "E_ref",
-	    ylabel = "Estimated error",
-	    label = "rough",
-	    title = "Estimated error vs E_ref"
-	)
-end
 
 # ╔═╡ aa80aa2c-f97f-4a9c-b294-c4698e8fb1eb
 md"""
@@ -1454,7 +1346,7 @@ begin
             kinetic_blowup = params_grad_corr.kinetic_blowup)
 
         p_coarse = mingeo_grad_corr.p
-
+        
         # get energy and its gradient with respect to the optimised p_coarse
         coarse = batio3_energy_and_gradient(p_coarse;
             Ecut = params_grad_corr.Ecut,
@@ -1472,7 +1364,7 @@ begin
         # construct plane wave basis with E_ref
         basis_ref = PlaneWaveBasis(scfres_grad_corr.basis.model;
         Ecut = params_grad_corr.Eref, kgrid = params_grad_corr.kgrid)
-
+        
         # compute the errors in ψ and ρ
         scfres_ref = DFTK.refine_scfres(round_occupation(scfres_grad_corr),           basis_ref)
 
@@ -1625,7 +1517,7 @@ the second term vanishes and ``D_p f(p_*(0),0)=D_p G(p_*(0))``. Since ``G`` is t
 # ╔═╡ 481c325f-6fe2-45dc-a7cf-0f011fec4269
 begin
     function compute_structural_correction(Ecut, p_coarse, δG)
-
+        
         # ForwardDiff.jacobian needs a function that computes the gradient as input
         function compute_gradient(p)
             return batio3_energy_and_gradient(p;
@@ -1993,7 +1885,7 @@ md"""
 # ╟─c93bab99-81f2-4e28-adb6-33c890644ac7
 # ╠═9c630c72-27fb-4d46-a1fa-44802f12553d
 # ╟─4bd0d4f5-de56-4a8e-9c4d-36004073c411
-# ╠═a48ace23-d7e9-416d-bfac-ab3f636e0cd8
+# ╟─a48ace23-d7e9-416d-bfac-ab3f636e0cd8
 # ╟─9e431fe5-7b7c-4217-bbf3-861f3f6a0a2a
 # ╠═a78e1830-f205-4f7b-9d68-3d183af311ae
 # ╟─52f0babb-6ed4-4687-a2ed-27cb777a9482
@@ -2029,6 +1921,7 @@ md"""
 # ╠═a42f15be-25cc-41fa-9e4b-0742ff27eb40
 # ╠═29f72418-3b3b-4aea-bbc5-d8c17b9c47b5
 # ╠═dc502e74-54ea-4259-a3af-3f3d05dc3e6f
+# ╟─6ff6066c-54a2-41b7-8e09-d80f81c7a522
 # ╟─7653c7b4-3dd4-4c04-82e1-b31a684e78d0
 # ╠═d2f38c77-8125-4174-ac01-6285ccc29873
 # ╠═0674b590-e0b2-4aeb-839d-c45efb38f6fb
@@ -2062,17 +1955,11 @@ md"""
 # ╠═1b6bc6c4-d62d-4f81-bbb5-948d6be1bd39
 # ╠═c2942550-427f-4c71-af72-f468d7d4bb26
 # ╟─eba3e75e-ba36-4d26-9399-07f681e6e4d1
-# ╠═055d2b4e-6bea-41ee-a9b7-1c5e1eea6587
-# ╠═07abf477-595f-4939-8217-3a83cb24c24d
-# ╠═af9660d4-d88c-4d8c-b7f2-ba4c207d9367
-# ╠═98069eca-c0cc-4a3c-b000-e7e6854790f2
 # ╟─4ed1f9ed-d404-4a1c-8613-652d1cdf9af5
 # ╟─8ec195ed-3d64-4260-bfd3-94b6c985db7d
 # ╠═2d2375bd-7575-48b9-86ba-6960c0954915
 # ╟─6ff5fa3c-136c-4f6b-a56c-29dea1b09262
 # ╟─0cf5d9e3-e13e-4e4b-8660-14d4c7670fdc
-# ╠═e221fb8e-dcf0-405a-9723-ce1ff95a8306
-# ╠═8293b54b-d119-4fba-a337-b69efadf0ea6
 # ╟─aa80aa2c-f97f-4a9c-b294-c4698e8fb1eb
 # ╟─b0b544c6-9538-4608-a322-f11fe5175c7d
 # ╠═4c96c0c3-7e5f-45fa-87d4-d2d09a8473ed
