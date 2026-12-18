@@ -45,6 +45,14 @@ include("scripts/Task2_3.jl")
 # ╔═╡ 8c578435-69aa-4026-bee3-9fb8c300314e
 include("scripts/Task4_1.jl")
 
+# ╔═╡ e662733e-6232-4326-8d27-e247b882dfb7
+task5_code = begin
+    include("scripts/Task5/perovskite_energy_and_gradient.jl")
+    include("scripts/Task5/relax_adaptive_scf.jl")
+    include("scripts/Task5/compute_Hessian_preconditioner.jl")
+    include("scripts/Task5/Coarse_to_fine_Optimization.jl")
+end
+
 # ╔═╡ 436c0704-0cb9-444b-918f-4d26fc05268a
 md"""
 # Errors of band structure calculations
@@ -653,7 +661,7 @@ end
 
 # ╔═╡ 6ff6066c-54a2-41b7-8e09-d80f81c7a522
 md"""
-!!! tip "Answer 1.1"
+!!! tip "Answer: Taks 1.1"
     **Setup**
 
     We ran SCF calculations for BaTiO₃ at the experimental geometry with LDA, PBE and r2SCAN, for cutoffs from 10 to 70 Ha and k-grids from 2×2×2 to 8×8×8. Errors are measured against the finest calculation (Ecut = 70 Ha, 8×8×8), for both the total energy per atom, and for the band energies at Γ measured relative to the highest occupied band.
@@ -1038,7 +1046,7 @@ only(filter(r -> r.Ecut == 60 && r.nk == 5, PBE_results_full)).p_opt
 
 # ╔═╡ 0fef2253-5875-4294-b717-484725e13baa
 md"""
-!!! tip "Answer 1.2"
+!!! tip "Answer: Task 1.2"
     **Setup**
 
     We relaxed the geometry of BaTiO₃ with LDA, PBE and r2SCAN, starting each relaxation from the experimental structure. First only the lattice constant a was optimised (Ecut 10–70 Ha, k-grids 2×2×2 to 8×8×8, reference at 70 Ha and 8×8×8). Then all five parameters were optimised (a, c/a, zTi, zO1, zO2) for k-grids 3×3×3 to 6×6×6, increasing Ecut from 20 Ha in steps of 10 Ha until the structure stopped changing (until the three previous geometries all differed from the current one by less than 0.005 in every parameter). The geometry counts as converged when the largest change in any parameter is below 0.005. As is the notebook default for lattice optimisation, the modified kinetic energy (BlowupCHV) was switched on.
@@ -1085,7 +1093,7 @@ md"""
 
     **Limitations**
 
-    For the full relaxation there is no calculation at (70 Ha, 8×8×8), so each functional is compared only with its finest converged point (6×6×6), which is itself not exact. Moreover, the r2SCAN full relaxations are incomplete.
+    For the full relaxation there is no calculation at (70 Ha, 8×8×8), so each functional is compared only with its finest converged point (6×6×6), which is itself not exact. Moreover, the r2SCAN full relaxations are incomplete due to time constraints.
 """
 
 # ╔═╡ 0628298f-2755-4be3-9d80-10ffd862f4c6
@@ -1325,7 +1333,7 @@ plot_task2_2(; results2_2, params2_2)
 
 # ╔═╡ 98069eca-c0cc-4a3c-b000-e7e6854790f2
 md"""
-!!! tip "Answer 2.2:"
+!!! tip "Answer: Task 2.2"
 	To investigate the convergence of the perturbative density error $|\delta\rho|_{L^2}$ with respect to `Eref`, we evaluated `norm_l2(basis_ref, scfres_ref.δρ)` (after `round_occupation`) at `kgrid = (2, 2, 2)` for both `Ecut = 30 Ha` (rough) and `Ecut = 60 Ha` (converged), comparing against the actual $l_2$ error measured relative to a reference density at `1.25 * Ecut_converged`.
 	In both cases the estimate converges to a plateau as `Eref` increases: for `Ecut = 30 Ha` it grows steeply and flattens already around `Eref = 45–60 Ha` ($\sim 1.5\text{–}2 \times E_{\text{cut}}$) at $\sim 0.0168$, slightly below the actual error of $\sim 0.0198$; for `Ecut = 60 Ha` it increases more gradually and reaches a plateau around `Eref = 150–180 Ha` ($\sim 2.5\text{–}3 \times E_{\text{cut}}$) at $\sim 0.00070$, slightly above the actual error of $\sim 0.00036$. Unlike the spectral bounds in Task 2.1, `δρ` from `refine_scfres` is a first-order perturbative estimate rather than a strict upper bound, so it can stay slightly below or above the actual error while still getting the right order of magnitude and changing by more than an order of magnitude from rough to converged parameters.
 	Comparison with Task 2.1:
@@ -1389,7 +1397,7 @@ plot_2b(; results_2_3, params_2_3)
 
 # ╔═╡ 1bd53d50-438c-464c-8873-b91667487a59
 md"""
-!!! tip "Task 2.3: Density-induced band discretisation error at $\Gamma$ (PBE)"
+!!! tip "Answer: Task 2.3"
 	Using `refine_scfres` (after rounding occupations to `0` or filled occupation via `round_occupation`) and evaluating the first-order eigenvalue shift $\delta\epsilon_{n\Gamma}$ from the refined Hamiltonian $\mathcal{H}_\Gamma(\rho + \delta\rho)$ relative to `scf_res.eigenvalues[1][n]` at fixed `kgrid = (2, 2, 2)` with PBE, we estimate the contribution of the density error $\delta\rho$ to the $\Gamma$-point eigenvalues for both the rough (`Ecut = 30` Ha) and converged (`Ecut = 60` Ha) cutoffs.
 	Convergence with $E_{\text{ref}}$: For both `Ecut = 30` Ha and `Ecut = 60` Ha, $|\delta\epsilon_{n\Gamma}|$ quickly reaches a plateau as $E_{\text{ref}}$ increases above `Ecut`, consistent with the density convergence observed in Task 2.2. Selecting $E_{\text{ref}}$ well above `Ecut` (e.g. at least $1.5\text{–}2\times E_{\text{cut}}$) ensures the perturbative estimate is insensitive to the auxiliary basis.
 	Magnitude vs. Task 2.1 and Task 1.1:
@@ -1562,7 +1570,7 @@ plot(E3, abs.(δG3); yscale=:log10, marker=:o, label=plabels,
 
 # ╔═╡ 0fff299f-66e9-41f4-8b45-553be06f0dd5
 md"""
-!!! tip "Answer 3.1"
+!!! tip "Answer: Task 3.1"
     **Setup**
 
     We relaxed BaTiO₃ with PBE at cutoffs from 30 to 70 Ha on a fixed 4×4×4 k-grid, with the modified kinetic BlowupCHV turned off. At each relaxed geometry we ran an SCF with the same settings, refined it at Eref = 170 Ha (converged for all Ecuts), and took δG as the corrected gradient minus the gradient at the cutoff.
@@ -1773,7 +1781,7 @@ md"""
 
     **Is it worth it in practice?**
 
-    The Jacobian took about 0.6 h, against about 9 h for the full cutoff study, so even with the coarse relaxation and refinement (not timed separately) the estimate is about an order of magnitude cheaper. It is therefore worth it as one relaxation at a low cutoff plus the estimate tells us whether the cutoff is good enough and which parameters limit it. When the estimated error is large, as at 30 Ha, it seems safer to raise the cutoff than to trust the corrected values.
+    The Jacobian took about 0.6 h, against about 9 h for the full cutoff study, so even with the coarse relaxation and refinement (not timed separately) the estimate is much computationally cheaper. It is therefore worth it as one relaxation at a low cutoff plus the estimate tells us whether the cutoff is good enough and which parameters limit it. When the estimated error is large, as at 30 Ha, it seems safer to raise the cutoff than to trust the corrected values.
 
 
     **Limitations**
@@ -1856,13 +1864,31 @@ md"""
 """
 
 # ╔═╡ b1e79523-277c-41c4-8725-2eda63c53553
+# ╠═╡ disabled = true
+# ╠═╡ skip_as_script = true
+#=╠═╡
 (; result_4_1, params_4_1) = run_task4_1()
+  ╠═╡ =#
 
 # ╔═╡ df146204-f9db-4151-8f98-5e4dab189757
+# ╠═╡ disabled = true
+# ╠═╡ skip_as_script = true
+#=╠═╡
 plot_task4_1_rough(; result_4_1, params_4_1)
+  ╠═╡ =#
 
 # ╔═╡ 5f1c27ca-fdbc-4fa9-9fc4-a5627938d18b
+# ╠═╡ disabled = true
+# ╠═╡ skip_as_script = true
+#=╠═╡
 plot_task4_1_conv(; result_4_1, params_4_1)
+  ╠═╡ =#
+
+# ╔═╡ 7a48c506-5739-40e2-9192-0b50ec99d6c4
+LocalResource(joinpath(@__DIR__, "plots", "task4_1_rough_bandstructure_error.png"))
+
+# ╔═╡ fff233e9-99a0-41e3-a64c-39e100519618
+LocalResource(joinpath(@__DIR__, "plots", "task4_1_conv_bandstructure_error.png"))
 
 # ╔═╡ f0ad0fb2-7ca3-41aa-92b8-541e868859e9
 md"""
@@ -1965,13 +1991,35 @@ p_KNbO3 = ComponentVector(
     z_O2     = 0.526,
 );
 
+# ╔═╡ 17c0bce3-4004-4545-b038-d9d939695ed0
+function run_task5_strategy(relax, p0; kw...)
+    p, res_c, res_f, _, _, t_total = relax(p0; kw...)
+    (; p = collect(p), t_total, iters_coarse = Optim.iterations(res_c.optim_result),
+    iters_fine = Optim.iterations(res_f.optim_result))
+end
+
+# ╔═╡ 474e85b0-30a0-4949-bda6-1d80992a271d
+# ╠═╡ disabled = true
+# ╠═╡ skip_as_script = true
+#=╠═╡
+# runs a small experiment
+task5 = let
+    task5_code
+    kw = (; Ecut_fine=30, kgrid_fine=(3, 3, 3), Ecut_coarse=20, kgrid_coarse=(2, 2, 2))
+    [name => run_or_load(run_task5_strategy, relax, p_experiment; name="task5_$name", kw...)
+     for (name, relax) in ["standard" => relax_strategy1,
+        "adaptive" => relax_strategy1_adaptive,
+        "adaptive_hessian" => relax_strategy1_adaptive_preconditioned]]
+end
+  ╠═╡ =#
+
 # ╔═╡ 9e5ef5c5-d205-4b18-ad75-e9a7ac58ef93
 md"""
-!!! tip "Answer 5:"
+!!! tip "Answer: Task 5"
 	To accelerate the geometry optimisation of `relax_batio3_full`, we implemented three stategies. In order to be able to work with $\text{BaTiO}_3$, $\text{PbTiO}_3$ and $\text{KNbO}_3$ we created `relax_perovskite_full`, that generalizes 'relax_batio3_full' .
 	Here are the stategies:
 	Two-stage (Coarse-to-Fine) relaxation (`relax_strategy1`):
-	Instead of running all L-BFGS iterations at the expensive converged `(Ecut_fine, kgrid_fine)` parameters, Stage 1 relaxes the structure on a cheaper grid (`Ecut_coarse = 25`, `kgrid_coarse = (4, 4, 4)`) up to a switching tolerance `optim_tol_coarse = ratio * optim_tol_fine`, and Stage 2 refines the result `res_coarse.p` at the target parameters. Because discretisation errors at low `Ecut` mainly shift the potential energy surface by a constant, the equilibrium geometry converges faster than total energies, while `BlowupCHV()` regularises basis-size discontinuities in Stage 1. We then change the ratio `R = tol_coarse / tol_fine` and across three variants (Only Ecut, Only kgrid, and Both Ecut & kgrid) to study the trade-off between stopping too early (too many expensive Stage 2 steps) and converging too tightly on the coarse stage.
+	Instead of running all L-BFGS iterations at the expensive converged `(Ecut_fine, kgrid_fine)` parameters, Stage 1 relaxes the structure on a cheaper grid (`Ecut_coarse = 30`, `kgrid_coarse = (4, 4, 4)`) up to a switching tolerance `optim_tol_coarse = ratio * optim_tol_fine`, and Stage 2 refines the result `res_coarse.p` at the target parameters. Because discretisation errors at low `Ecut` mainly shift the potential energy surface by a constant, the equilibrium geometry converges faster than total energies, while `BlowupCHV()` regularises basis-size discontinuities in Stage 1. We then change the ratio `R = tol_coarse / tol_fine` and across three variants (Only Ecut, Only kgrid, and Both Ecut & kgrid) to study the trade-off between stopping too early (too many expensive Stage 2 steps) and converging too tightly on the coarse stage.
 	Adaptive SCF tolerance (`relax_adaptive_scf`, `relax_strategy1_adaptive`):
 	Rather than forcing a fixed `scf_tol = 1e-8` at every L-BFGS step, we track the latest gradient norm `gnorm` via an `Optim.jl` callback and adapt the inner SCF tolerance dynamically (`tol = clamp(1e-2 * gnorm[], scf_tol_min, scf_tol_max)`). Far from the minimum, loose SCF tolerances (`1e-4` in Stage 1, `1e-5` in Stage 2) reduce the cost of early DFT evaluations, while near convergence the tolerance tightens down to `1e-6` / `1e-8` to keep forces and stresses accurate enough for L-BFGS.
 	Coarse Hessian preconditioning (`compute_Hessian_preconditioner`, `relax_strategy1_adaptive_preconditioned`):
@@ -2177,7 +2225,7 @@ md"""
 # ╠═cd8fabce-c728-4fb2-bc92-59f22c972c54
 # ╠═261a6e9a-c8b1-4976-9bc1-b463e5c811de
 # ╠═1ecb7a8b-10e2-4da9-b60d-0e54a9dbd607
-# ╠═8294484b-f11f-40e4-9506-37c9b4c2e5e3
+# ╟─8294484b-f11f-40e4-9506-37c9b4c2e5e3
 # ╟─a4371699-019a-484e-a9b9-e5a0bf761dcf
 # ╠═e2d80859-b26e-42e0-bbfc-5eaef7fb0467
 # ╠═4df01373-0858-44b6-9ea6-4ff1d5b344b0
@@ -2200,7 +2248,7 @@ md"""
 # ╠═09d97b29-1ecb-4d7a-b6d6-e0244650b9ea
 # ╠═47bd9a5b-4c71-4bc0-9f5c-11168e3e6316
 # ╠═46882b9d-2a53-4281-9924-00c57583fc13
-# ╠═1bd53d50-438c-464c-8873-b91667487a59
+# ╟─1bd53d50-438c-464c-8873-b91667487a59
 # ╟─aa80aa2c-f97f-4a9c-b294-c4698e8fb1eb
 # ╟─b0b544c6-9538-4608-a322-f11fe5175c7d
 # ╠═4c96c0c3-7e5f-45fa-87d4-d2d09a8473ed
@@ -2215,7 +2263,7 @@ md"""
 # ╟─0fff299f-66e9-41f4-8b45-553be06f0dd5
 # ╟─8e1288c0-8fea-4200-a2b3-c9012586e982
 # ╟─a2468c41-f331-42a9-a3ce-7efdccb826d3
-# ╠═b47f2384-95b0-478d-b056-e82ee4d13aca
+# ╟─b47f2384-95b0-478d-b056-e82ee4d13aca
 # ╠═481c325f-6fe2-45dc-a7cf-0f011fec4269
 # ╠═4b6d54d2-008c-4dcd-b93c-388438ffe892
 # ╠═aa258a14-ecee-4c61-adfa-6f9b3bd9a11a
@@ -2231,16 +2279,21 @@ md"""
 # ╠═b1e79523-277c-41c4-8725-2eda63c53553
 # ╠═df146204-f9db-4151-8f98-5e4dab189757
 # ╠═5f1c27ca-fdbc-4fa9-9fc4-a5627938d18b
-# ╠═f0ad0fb2-7ca3-41aa-92b8-541e868859e9
+# ╠═7a48c506-5739-40e2-9192-0b50ec99d6c4
+# ╠═fff233e9-99a0-41e3-a64c-39e100519618
+# ╟─f0ad0fb2-7ca3-41aa-92b8-541e868859e9
 # ╟─0121df85-b82c-431e-a8de-9de6cdeffe0b
 # ╠═3ae82066-3da1-4838-b43b-773c1576af93
 # ╟─9c0b2f1d-d2a7-45a5-bbb5-f487bb2cf248
 # ╟─79edbec0-9bc6-47b2-8d3a-eb66aad796b3
-# ╠═d155ee6d-ed4d-4f62-b096-8ae2b0e41dfc
+# ╟─d155ee6d-ed4d-4f62-b096-8ae2b0e41dfc
 # ╟─09e2cb0b-af42-43a5-93ec-561ea8f6ec50
 # ╠═c07725a8-53cc-4248-b924-d2b8996f9634
 # ╠═582659bd-5f25-4020-bd29-0f01bfa137a4
-# ╠═9e5ef5c5-d205-4b18-ad75-e9a7ac58ef93
+# ╠═e662733e-6232-4326-8d27-e247b882dfb7
+# ╠═17c0bce3-4004-4545-b038-d9d939695ed0
+# ╠═474e85b0-30a0-4949-bda6-1d80992a271d
+# ╟─9e5ef5c5-d205-4b18-ad75-e9a7ac58ef93
 # ╟─6f376d11-8781-4815-8c4d-7c7576b23492
 # ╟─1e5fb45d-4ad0-4d65-9791-281474645317
 # ╟─0a667e3e-1b04-4d22-a3f3-f8d0a9df43bd
