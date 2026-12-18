@@ -7,3 +7,4 @@ end
 
 println("Type: ", typeof(data))
 println("Fields: ", propertynames(data)) # or keys(data) if it's a Dict
+print(data)

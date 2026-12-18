@@ -36,6 +36,18 @@ begin
 	include("scripts/heavy_func.jl")
 end
 
+# ╔═╡ f4c6046e-a366-409a-abeb-02522ea51347
+include("scripts/Task2_1.jl")
+
+# ╔═╡ 055d2b4e-6bea-41ee-a9b7-1c5e1eea6587
+include("scripts/Task2_2.jl")
+
+# ╔═╡ e221fb8e-dcf0-405a-9723-ce1ff95a8306
+include("scripts/Task2_3.jl")
+
+# ╔═╡ 8c578435-69aa-4026-bee3-9fb8c300314e
+include("scripts/Task4_1.jl")
+
 # ╔═╡ 436c0704-0cb9-444b-918f-4d26fc05268a
 md"""
 # Errors of band structure calculations
@@ -1209,6 +1221,32 @@ md"""
     Compare the errors you estimate against the actual errors you obtained in the numerical investigation in Part 1. What do you observe ? Are the discretisation errors we estimate here reasonable for the (a) rough and (b) converged numerical parameters ?
 """
 
+# ╔═╡ c0ca46ae-5262-4ad8-9f02-aa8c9c1370f2
+(; results2_1, params2_1) = run_task2_1()
+
+# ╔═╡ 9dcc65bf-1f6c-410e-a933-68d227bd2c9e
+plot_max_res_rough(; results2_1, params2_1)
+
+# ╔═╡ cd8fabce-c728-4fb2-bc92-59f22c972c54
+plot_max_res_conv(; results2_1, params2_1)
+
+# ╔═╡ 261a6e9a-c8b1-4976-9bc1-b463e5c811de
+plot_err_eig_1_rough(; results2_1, params2_1)
+
+# ╔═╡ 1ecb7a8b-10e2-4da9-b60d-0e54a9dbd607
+plot_err_eig_1_conv(; results2_1, params2_1)
+
+# ╔═╡ 8294484b-f11f-40e4-9506-37c9b4c2e5e3
+md"""
+!!! tip "Answer 2.1:"
+
+    To choose `Eref` reliably, we examined the $\Gamma$-point residual norm $\max_n \|r_{n,\Gamma}\|_2$ as a function of `Eref`: for `Ecut = 30 Ha` (rough) it reaches a plateau around `0.255` already at `Eref = 60 Ha` (`2 * Ecut`), whereas for `Ecut = 60 Ha` (converged) the residual is over an order of magnitude smaller (`~0.02`) and settles into a plateau around `Eref = 150–180 Ha` (`2.5–3 * Ecut`). This justifies using a higher relative `Eref` factor in the converged case.
+
+    For the eigenvalue error estimates, we combined Bauer-Fike and Kato-Temple bounds using a lower-bound estimate of the spectral gap from neighbouring levels and their residuals. Whenever nearby eigenvalues and non-negligible residuals yielded a non-positive gap bound—making Kato-Temple inapplicable—we used Bauer-Fike alone.
+
+    Compared to the actual $\Gamma$-point eigenvalue error on band 1, the estimate acts as a valid upper bound in both regimes: at `Ecut = 30 Ha` it plateaus around $\sim 10^{-2}\,\text{Ha}$ (overestimating the actual error of $\sim 3\times 10^{-5}\,\text{Ha}$ by roughly 2.5–3 orders of magnitude, as expected in a rougher regime, where the residual norm is bigger), while at `Ecut = 60 Ha` it goes down to $\sim 3\times 10^{-4}\,\text{Ha}$ (about one order of magnitude above the actual error), giving a much tighter and more reasonable bound.
+"""
+
 # ╔═╡ a4371699-019a-484e-a9b9-e5a0bf761dcf
 md"""
 ### Discretisation error due to the SCF step
@@ -1287,118 +1325,20 @@ md"""
     How do your `Eref` values from this task compare to Task 2.1? Rationalise this outcome.
 """
 
-# ╔═╡ 055d2b4e-6bea-41ee-a9b7-1c5e1eea6587
-params_2_2 = let
-
-	kgrid = (2, 2, 2)
-	
-	Ecut_rough = 30
-	Ecut_converged = 30 		# to be changed
-	
-	#used as a reference to get the actual error
-	Ecut_reference = round(1.25 * Ecut_converged)	
-		
-	# the E_ref arrays are toylored to the E_cut used
-	moltiplicators = [2.0, 2.1, 2.2, 2.3, 2.5, 3.0, 3.5]
-	Eref_array_rough = Ecut_rough .* moltiplicators
-	Eref_array_converged = Ecut_converged .* moltiplicators
-
-	# we assume p to be perfect (should we use the same for all Ecuts?)
-	# this needs to be replaced by the p found after geom minimization
-	# for the converged paramters.
-	p = relaxed 	
-
-	# PBE model
-	pseudopotentials = PseudoFamily("dojo.nc.sr.pbe.v0_4_1.standard.upf")
-	functionals = PBE()
-	
-	model  = model_DFT(p; functionals, pseudopotentials, smearing=Smearing.Gaussian(), temperature=1e-3)
-
-	(; kgrid, Ecut_rough, Ecut_converged, Ecut_reference, Eref_array_rough, Eref_array_converged, model)
-	
-end;
-
 # ╔═╡ 07abf477-595f-4939-8217-3a83cb24c24d
-function compute_reference_solution(basis)
-	scfres_reference =  self_consistent_field(basis; tol=1e-8)
-	return scfres_reference.ρ
-end
+(; results2_2, params2_2) = run_task2_2()
 
 # ╔═╡ af9660d4-d88c-4d8c-b7f2-ba4c207d9367
-results2_2 = let
-
-	# compute reference density for actual error calculation
-	basis_reference = PlaneWaveBasis(params_2_2.model; kgrid=params_2_2.kgrid, Ecut=params_2_2.Ecut_reference)
-	ρ_reference = run_or_load(compute_reference_solution, basis_reference;
-								name="ref_for_actual_density_error")
-
-	#*** not sure this is needed
-	#refinement_reference = refine_scfres(round_occupation(scfres_reference), basis_reference)
-	#est_err_reference = norm_l2(basis_reference, refinement_reference.δρ)
-	#***
-	
-	# rough solution
-	basis_rough = PlaneWaveBasis(params_2_2.model; kgrid=params_2_2.kgrid, Ecut=params_2_2.Ecut_rough)
-	scfres_rough = self_consistent_field(basis_rough; tol=1e-8)
-
-	# converged solution
-	basis_converged = PlaneWaveBasis(params_2_2.model; kgrid=params_2_2.kgrid, Ecut=params_2_2.Ecut_converged)
-	scfres_converged = self_consistent_field(basis_converged; tol=1e-8)
-
-
-	#the actual error doesn't depend on Eref, only on E_reference
-	# actual rough error
-	ρ_rough_in_reference_basis = DFTK.transfer_density(scfres_rough.ρ, basis_rough, basis_reference)
-	act_err_rough = norm_l2(basis_reference, ρ_rough_in_reference_basis - ρ_reference)
-	# actual converged error
-	ρ_converged_in_reference_basis = DFTK.transfer_density(scfres_converged.ρ, basis_converged, basis_reference)
-	act_err_converged = norm_l2(basis_reference, ρ_converged_in_reference_basis - ρ_reference)
-	
-	est_err_rough=Float64[]
-	est_err_converged=Float64[]
-
-	print("everything before done\n")
-
-	for E_ref in params_2_2.Eref_array_rough
-	    basis_ref=PlaneWaveBasis(params_2_2.model; kgrid=params_2_2.kgrid, Ecut=E_ref)
-	    refinement_rough = refine_scfres(round_occupation(scfres_rough), basis_ref)
-	    push!(est_err_rough, norm_l2(basis_ref, refinement_rough.δρ))
-	end
-
-	for E_ref in params_2_2.Eref_array_converged
-	    basis_ref=PlaneWaveBasis(params_2_2.model; kgrid=params_2_2.kgrid, Ecut=E_ref)
-	    refinement_converged = refine_scfres(round_occupation(scfres_converged), basis_ref)
-	    push!(est_err_converged, norm_l2(basis_ref, refinement_converged.δρ))
-	end
-
-	(;est_err_rough, est_err_converged, act_err_rough, act_err_converged)
-end
+plot_task2_2(; results2_2, params2_2)
 
 # ╔═╡ 98069eca-c0cc-4a3c-b000-e7e6854790f2
-let
-	p1 = plot( 
-	    params_2_2.Eref_array_rough,
-	    results2_2.est_err_rough;
-	    #yscale = :log10,
-	    marker = :circle,
-	    xlabel = "E_ref",
-	    ylabel = "Estimated error",
-	    label = "rough",
-	    title = "Estimated error vs E_ref"
-	)
-	
-	plot!(
-	    p1,
-	    params_2_2.Eref_array_converged,
-	    results2_2.est_err_converged;
-	    #yscale = :log10,
-	    marker = :square,
-	    label = "converged"
-	)
-
-	#hline!(p1, [results2_2.act_err_converged], label = "actual error for converged", linestyle = :dash, linewidth = 2, yscale = :log10)
-	#hline!(p1, [results2_2.act_err_rough], label = "actual error for rough", linestyle = :dash, linewidth = 2, yscale = :log10)
-end
+md"""
+!!! tip "Answer 2.2:"
+	To investigate the convergence of the perturbative density error $|\delta\rho|_{L^2}$ with respect to `Eref`, we evaluated `norm_l2(basis_ref, scfres_ref.δρ)` (after `round_occupation`) at `kgrid = (2, 2, 2)` for both `Ecut = 30 Ha` (rough) and `Ecut = 60 Ha` (converged), comparing against the actual $l_2$ error measured relative to a reference density at `1.25 * Ecut_converged`.
+	In both cases the estimate converges to a plateau as `Eref` increases: for `Ecut = 30 Ha` it grows steeply and flattens already around `Eref = 45–60 Ha` ($\sim 1.5\text{–}2 \times E_{\text{cut}}$) at $\sim 0.0168$, slightly below the actual error of $\sim 0.0198$; for `Ecut = 60 Ha` it increases more gradually and reaches a plateau around `Eref = 150–180 Ha` ($\sim 2.5\text{–}3 \times E_{\text{cut}}$) at $\sim 0.00070$, slightly above the actual error of $\sim 0.00036$. Unlike the spectral bounds in Task 2.1, `δρ` from `refine_scfres` is a first-order perturbative estimate rather than a strict upper bound, so it can stay slightly below or above the actual error while still getting the right order of magnitude and changing by more than an order of magnitude from rough to converged parameters.
+	Comparison with Task 2.1:
+	The `Eref` values needed for a plateau here are very similar to those in Task 2.1 (`~60 Ha` for `Ecut = 30 Ha` and `~150–180 Ha` for `Ecut = 60 Ha`). This makes sense because in both tasks `basis_ref` must be large enough to resolve the high-frequency components of the residual missing from the smaller `Ecut` basis, even though Task 2.1 evaluates a linear eigenproblem residual at fixed density whereas Task 2.2 computes a perturbative density correction across occupied states.
+"""
 
 # ╔═╡ 4ed1f9ed-d404-4a1c-8613-652d1cdf9af5
 md"""
@@ -1440,53 +1380,32 @@ md"""
 	You should overall find that band structure errors are small when you use the converged cutoff. What is the situation for the reduced cutoff ? How does this estimate perform ?
 """
 
-# ╔═╡ e221fb8e-dcf0-405a-9723-ce1ff95a8306
-result_2_3 = let
-
-	# rough solution
-	basis_rough = PlaneWaveBasis(params_2_2.model; kgrid=params_2_2.kgrid, Ecut=params_2_2.Ecut_rough)
-	scfres_rough = self_consistent_field(basis_rough; tol=1e-8)
-
-	# converged solution
-	basis_converged = PlaneWaveBasis(params_2_2.model; kgrid=params_2_2.kgrid, Ecut=params_2_2.Ecut_converged)
-	scfres_converged = self_consistent_field(basis_converged; tol=1e-8)
-
-	error = Float64[]
-
-	for E_ref in params_2_2.Eref_array_rough
-		
-	    basis_ref=PlaneWaveBasis(params_2_2.model; kgrid=params_2_2.kgrid, Ecut=E_ref)
-	    refinement_rough = refine_scfres(round_occupation(scfres_rough), basis_ref)
-
-		ρ_ref = refinement_rough.ρ + refinement_rough.δρ
-		
-		# Build the new hamiltonian
-		ham_refin = Hamiltonian(basis_ref; ρ=ρ_ref)
-		# ψ_ref is of zise (n_G, n_bands)
-		ψΓ_ref = refinement_rough.ψ[1]
-		hamψ_Γ = ham_refin[1] * ψΓ_ref
-		# we take the real part, hamiltonian is hermetian but because of floating-point artithmetic there can be a very small imaginary part, which we can just remove
-		δϵ = [real(dot(ψΓ_ref[:, n], hamψ_Γ[:, n])) for n in axes(ψΓ_ref, 2)] 
-		
-	    push!(error, δϵ[1])
-	end
-	
-	error
-end
-
 # ╔═╡ 8293b54b-d119-4fba-a337-b69efadf0ea6
-let
-	p1 = plot( 
-	    params_2_2.Eref_array_rough,
-	    result_2_3;
-	    #yscale = :log10,
-	    marker = :circle,
-	    xlabel = "E_ref",
-	    ylabel = "Estimated error",
-	    label = "rough",
-	    title = "Estimated error vs E_ref"
-	)
-end
+(; results_2_3, params_2_3) = run_task2_3()
+
+# ╔═╡ 2c7fc9a6-9ff0-47ba-9731-19c63f47d5dc
+plot_1a(; results_2_3, params_2_3)
+
+# ╔═╡ 09d97b29-1ecb-4d7a-b6d6-e0244650b9ea
+plot_1b(; results_2_3, params_2_3)
+
+# ╔═╡ 47bd9a5b-4c71-4bc0-9f5c-11168e3e6316
+plot_2a(; results_2_3, params_2_3)
+
+# ╔═╡ 46882b9d-2a53-4281-9924-00c57583fc13
+plot_2b(; results_2_3, params_2_3)
+
+# ╔═╡ 1bd53d50-438c-464c-8873-b91667487a59
+md"""
+!!! tip "Task 2.3: Density-induced band discretisation error at $\Gamma$ (PBE)"
+	Using `refine_scfres` (after rounding occupations to `0` or filled occupation via `round_occupation`) and evaluating the first-order eigenvalue shift $\delta\epsilon_{n\Gamma}$ from the refined Hamiltonian $\mathcal{H}_\Gamma(\rho + \delta\rho)$ relative to `scf_res.eigenvalues[1][n]` at fixed `kgrid = (2, 2, 2)` with PBE, we estimate the contribution of the density error $\delta\rho$ to the $\Gamma$-point eigenvalues for both the rough (`Ecut = 30` Ha) and converged (`Ecut = 60` Ha) cutoffs.
+	Convergence with $E_{\text{ref}}$: For both `Ecut = 30` Ha and `Ecut = 60` Ha, $|\delta\epsilon_{n\Gamma}|$ quickly reaches a plateau as $E_{\text{ref}}$ increases above `Ecut`, consistent with the density convergence observed in Task 2.2. Selecting $E_{\text{ref}}$ well above `Ecut` (e.g. at least $1.5\text{–}2\times E_{\text{cut}}$) ensures the perturbative estimate is insensitive to the auxiliary basis.
+	Magnitude vs. Task 2.1 and Task 1.1:
+	At the rough cutoff (`Ecut = 30` Ha), the $\delta\rho$ error estimate is around $10^{-4}\text{–}10^{-3}\text{ Ha}$ ($\approx 1.5\times 10^{-3}\text{ Ha}$ for band 1), well above the $10^{-4}\text{ Ha}$ eigenvalue accuracy target from Task 1.1, showing that an unrefined density at low `Ecut` introduces a non-negligible error on the bands.
+	At the converged cutoff (`Ecut = 60` Ha), the estimate goes down to roughly $10^{-7}\text{–}10^{-6}\text{ Ha}$, well below the $10^{-4}\text{ Ha}$ threshold.
+	Comparison with actual error (`actual_eig_errors_Γ`): For `Ecut = 30` Ha, the $\delta\rho$ estimate of the error lies above/comparable to the reference error shown for band 1. For `Ecut = 60` Ha, the $\delta\rho$-only estimate ($\sim 10^{-6}\text{ Ha}$) is smaller than the reference error ($\sim 3\times 10^{-5}\text{ Ha}$), because it isolates only the first-order effect of $\delta\rho$ at fixed `kgrid` rather than the total error against the reference calculation.
+	Performance: At `Ecut = 60` Ha the estimation confirms that the density-related band error is already negligible ($\lesssim 10^{-6}\text{ Ha}$), whereas at `Ecut = 30` Ha is significant ($\sim 10^{-3}\text{ Ha}$) while remaining a partial error indicator since it does not include other discretisation or `kgrid` error contributions.
+"""
 
 # ╔═╡ aa80aa2c-f97f-4a9c-b294-c4698e8fb1eb
 md"""
@@ -1893,6 +1812,24 @@ md"""
 	Comment on your results.
 """
 
+# ╔═╡ b1e79523-277c-41c4-8725-2eda63c53553
+(; result_4_1, params_4_1) = run_task4_1()
+
+# ╔═╡ df146204-f9db-4151-8f98-5e4dab189757
+plot_task4_1_rough(; result_4_1, params_4_1)
+
+# ╔═╡ 5f1c27ca-fdbc-4fa9-9fc4-a5627938d18b
+plot_task4_1_conv(; result_4_1, params_4_1)
+
+# ╔═╡ f0ad0fb2-7ca3-41aa-92b8-541e868859e9
+md"""
+!!! tip "Answer task 4.1"
+	Unfortunately due to a lack of time, we have not been able to compute and plot the errors in the band structure for the converged parameters as it asked signification computations and ressources. However, we can already draw several conclusion from the rough parameters.
+	We can see that solely from the error in the geometric structure an error is created in the eigenbands . Even if the error induced by the finitness of the  cutoff or k-grid is small (using converged parameters), there might still be an error induced by the use of an unaccurate geometry.
+	When comparing the scale of the error induced by the geometry to the errors studied in task 2, the geometry erroris multiple orders of magnitude bigger.
+
+"""
+
 # ╔═╡ 0121df85-b82c-431e-a8de-9de6cdeffe0b
 md"""
 #### Plotting errors in bands
@@ -1923,6 +1860,12 @@ md"""
 	conclude how one should select the cutoff in the geometry optimisation step (Step 1) compared to the cutoff employed for the band computation itself (Step 2). Consider the cases where one wants to target an accuracy in the band structure eigenvalues to $10^{-2}$, $10^{-3}$ or $10^{-4}$ Hartree.
 
 	How would you suggest to run band structure computations in practice ?
+"""
+
+# ╔═╡ d155ee6d-ed4d-4f62-b096-8ae2b0e41dfc
+md"""
+!!! tip "Concluding remarks"
+	In practice, the cutoff for geometry optimisation (Step 1) should generally be chosen as coarse as possible, while keeping the error in band eigenvalues induced by $\delta\mathbf{p}$ stays below a target tolerance. We let the band structure step (Step 2) user the higher cutoff needed for more precise fine tuning. For a loose $10^{-2}\text{ Ha}$ target, a rough relaxation cutoff (such as Ecut = 30 if verified to keep propagated shifts small) paired with a modest band cutoff is usually sufficient; at $10^{-3}\text{ Ha}$, Step 2 will need a converged cutoff while Step 1 can remain rough, only if the structural sensitivity is small; and at $10^{-4}\text{ Ha}$, both steps would require converged parameters. To run band structure computations efficiently in practice, use a two-step workflow with a fixed `kgrid_bands` path so error estimates align with plotted bands, cache converged SCF densities and reference runs on disk (e.g., via our `run_or_load` function).
 """
 
 # ╔═╡ 09e2cb0b-af42-43a5-93ec-561ea8f6ec50
@@ -1978,6 +1921,21 @@ p_KNbO3 = ComponentVector(
     z_O1     = 0.022,
     z_O2     = 0.526,
 );
+
+# ╔═╡ 9e5ef5c5-d205-4b18-ad75-e9a7ac58ef93
+md"""
+!!! tip "Answer 5:"
+	To accelerate the geometry optimisation of `relax_batio3_full`, we implemented three stategies. In order to be able to work with $\text{BaTiO}_3$, $\text{PbTiO}_3$ and $\text{KNbO}_3$ we created `relax_perovskite_full`, that generalizes 'relax_batio3_full' .
+	Here are the stategies:
+	Two-stage (Coarse-to-Fine) relaxation (`relax_strategy1`):
+	Instead of running all L-BFGS iterations at the expensive converged `(Ecut_fine, kgrid_fine)` parameters, Stage 1 relaxes the structure on a cheaper grid (`Ecut_coarse = 25`, `kgrid_coarse = (4, 4, 4)`) up to a switching tolerance `optim_tol_coarse = ratio * optim_tol_fine`, and Stage 2 refines the result `res_coarse.p` at the target parameters. Because discretisation errors at low `Ecut` mainly shift the potential energy surface by a constant, the equilibrium geometry converges faster than total energies, while `BlowupCHV()` regularises basis-size discontinuities in Stage 1. We then change the ratio `R = tol_coarse / tol_fine` and across three variants (Only Ecut, Only kgrid, and Both Ecut & kgrid) to study the trade-off between stopping too early (too many expensive Stage 2 steps) and converging too tightly on the coarse stage.
+	Adaptive SCF tolerance (`relax_adaptive_scf`, `relax_strategy1_adaptive`):
+	Rather than forcing a fixed `scf_tol = 1e-8` at every L-BFGS step, we track the latest gradient norm `gnorm` via an `Optim.jl` callback and adapt the inner SCF tolerance dynamically (`tol = clamp(1e-2 * gnorm[], scf_tol_min, scf_tol_max)`). Far from the minimum, loose SCF tolerances (`1e-4` in Stage 1, `1e-5` in Stage 2) reduce the cost of early DFT evaluations, while near convergence the tolerance tightens down to `1e-6` / `1e-8` to keep forces and stresses accurate enough for L-BFGS.
+	Coarse Hessian preconditioning (`compute_Hessian_preconditioner`, `relax_strategy1_adaptive_preconditioned`):
+	In the fine stage, we compute a cheap $5\times 5$ Hessian matrix at `p_coarse` using finite differences on the normalised gradient (`Ecut_hess = 15`, `kgrid_hess = (2, 2, 2)`), symmetrise it, and regularise its eigenvalues with `pos_eigs = max.(abs.(F.values), eig_floor)` to ensure a positive-definite preconditioner `P_mat`. Passing `P = P_mat` to `LBFGS` captures the stiff and soft directions of the perovskite from the first fine-stage step, trying to reduce the number of expensive iterations.
+	Generalisation and stress-testing:
+	Since $\text{BaTiO}_3$, $\text{PbTiO}_3$ and $\text{KNbO}_3$ share the same tetragonal $P4mm$ symmetry and atom ordering (`A`, `B`, `O1`, `O2a`, `O2b`), `batio3_energy_and_gradient_from_scfres` can be reused directly without modification, allowing `compare_strategies` to stress-test all three strategies on `p_PbTiO3` and `p_KNbO3` by simply switching the `perovskite` keyword argument.
+"""
 
 # ╔═╡ 6f376d11-8781-4815-8c4d-7c7576b23492
 md"""
@@ -2154,6 +2112,13 @@ md"""
 # ╟─ec8b593f-5c6e-4a8a-bcf8-4e6475582e8d
 # ╠═7a025b59-c8fc-4028-aa47-a9c297c4a7ac
 # ╟─067523fc-c17d-4f80-9b6b-e31eaac7ef60
+# ╠═f4c6046e-a366-409a-abeb-02522ea51347
+# ╠═c0ca46ae-5262-4ad8-9f02-aa8c9c1370f2
+# ╠═9dcc65bf-1f6c-410e-a933-68d227bd2c9e
+# ╠═cd8fabce-c728-4fb2-bc92-59f22c972c54
+# ╠═261a6e9a-c8b1-4976-9bc1-b463e5c811de
+# ╠═1ecb7a8b-10e2-4da9-b60d-0e54a9dbd607
+# ╠═8294484b-f11f-40e4-9506-37c9b4c2e5e3
 # ╟─a4371699-019a-484e-a9b9-e5a0bf761dcf
 # ╠═e2d80859-b26e-42e0-bbfc-5eaef7fb0467
 # ╠═4df01373-0858-44b6-9ea6-4ff1d5b344b0
@@ -2172,6 +2137,11 @@ md"""
 # ╟─0cf5d9e3-e13e-4e4b-8660-14d4c7670fdc
 # ╠═e221fb8e-dcf0-405a-9723-ce1ff95a8306
 # ╠═8293b54b-d119-4fba-a337-b69efadf0ea6
+# ╠═2c7fc9a6-9ff0-47ba-9731-19c63f47d5dc
+# ╠═09d97b29-1ecb-4d7a-b6d6-e0244650b9ea
+# ╠═47bd9a5b-4c71-4bc0-9f5c-11168e3e6316
+# ╠═46882b9d-2a53-4281-9924-00c57583fc13
+# ╠═1bd53d50-438c-464c-8873-b91667487a59
 # ╟─aa80aa2c-f97f-4a9c-b294-c4698e8fb1eb
 # ╟─b0b544c6-9538-4608-a322-f11fe5175c7d
 # ╠═4c96c0c3-7e5f-45fa-87d4-d2d09a8473ed
@@ -2185,7 +2155,7 @@ md"""
 # ╠═ac392c67-9400-4cd1-98ec-cf98a4f8d938
 # ╟─8e1288c0-8fea-4200-a2b3-c9012586e982
 # ╟─a2468c41-f331-42a9-a3ce-7efdccb826d3
-# ╟─b47f2384-95b0-478d-b056-e82ee4d13aca
+# ╠═b47f2384-95b0-478d-b056-e82ee4d13aca
 # ╠═481c325f-6fe2-45dc-a7cf-0f011fec4269
 # ╠═4b6d54d2-008c-4dcd-b93c-388438ffe892
 # ╠═aa258a14-ecee-4c61-adfa-6f9b3bd9a11a
@@ -2196,13 +2166,20 @@ md"""
 # ╟─e2dba945-1b50-430b-9f73-54a9eb6723e9
 # ╠═7b8d75e3-68b8-48be-b5c4-9007e2fa2824
 # ╟─17c0def2-1ae5-490a-82dc-911b45fb4bd8
+# ╠═8c578435-69aa-4026-bee3-9fb8c300314e
+# ╠═b1e79523-277c-41c4-8725-2eda63c53553
+# ╠═df146204-f9db-4151-8f98-5e4dab189757
+# ╠═5f1c27ca-fdbc-4fa9-9fc4-a5627938d18b
+# ╠═f0ad0fb2-7ca3-41aa-92b8-541e868859e9
 # ╟─0121df85-b82c-431e-a8de-9de6cdeffe0b
 # ╠═3ae82066-3da1-4838-b43b-773c1576af93
 # ╟─9c0b2f1d-d2a7-45a5-bbb5-f487bb2cf248
 # ╟─79edbec0-9bc6-47b2-8d3a-eb66aad796b3
+# ╠═d155ee6d-ed4d-4f62-b096-8ae2b0e41dfc
 # ╟─09e2cb0b-af42-43a5-93ec-561ea8f6ec50
 # ╠═c07725a8-53cc-4248-b924-d2b8996f9634
 # ╠═582659bd-5f25-4020-bd29-0f01bfa137a4
+# ╠═9e5ef5c5-d205-4b18-ad75-e9a7ac58ef93
 # ╟─6f376d11-8781-4815-8c4d-7c7576b23492
 # ╟─1e5fb45d-4ad0-4d65-9791-281474645317
 # ╟─0a667e3e-1b04-4d22-a3f3-f8d0a9df43bd
