@@ -1824,7 +1824,7 @@ plot_task4_1_conv(; result_4_1, params_4_1)
 # ╔═╡ f0ad0fb2-7ca3-41aa-92b8-541e868859e9
 md"""
 !!! tip "Answer task 4.1"
-	Unfortunately due to a lack of time, we have not been able to compute and plot the errors in the band structure for the converged parameters as it asked signification computations and ressources. However, we can already draw several conclusion from the rough parameters.
+	Unfortunately due to a lack of time, we have not been able to compute and plot the errors in the band structure for the converged parameters as it asked signification computations and ressources. The second plot is thus performed with the same rough parameters as the first one and has the same result. We can, however, still draw several conclusion from the rough parameters alone.
 	We can see that solely from the error in the geometric structure an error is created in the eigenbands . Even if the error induced by the finitness of the  cutoff or k-grid is small (using converged parameters), there might still be an error induced by the use of an unaccurate geometry.
 	When comparing the scale of the error induced by the geometry to the errors studied in task 2, the geometry erroris multiple orders of magnitude bigger.
 
@@ -2025,6 +2025,14 @@ md"""
     - The long-term plan for the evolution of the course is to write a book about its contents. Please therefore do not blindly upload this exercise sheet or the course material to an LLM. Let me also remind you that both the online lecture notes as well as this document are in principle copyrighted material, where you do not own the copyright.
 """
 
+# ╔═╡ 4f14ccfe-7162-4654-89f0-56ae6252a975
+md"""
+!!! tip "AI Declaration"
+	
+	LLM's (Gemini) have been used during the project, to help with debugging, edit the code to improve readability, or to quickly produce plots. They have also been used as aid for understanding/researching core concepts and to polish and structure text. 
+
+"""
+
 # ╔═╡ e589d763-216e-4d07-8c42-201cf7020c93
 md"""
 !!! warning "Task 6.3: Group atmosphere and distribution of work"
@@ -2036,6 +2044,13 @@ md"""
 	- In your opinion did each group member contribute equally to the project ?
 	- Where could your specific expertise and background from your prior studies contribute most to the project and the exercises we did earlier in the semester?
 	- Can you pinpoint aspects about your team members' study subject, which are relevant to the course (either the exercises or this project), which you learned from them in your discussions ?
+"""
+
+# ╔═╡ 05da115b-35c9-4919-bdbf-eaacf5df7e96
+md"""
+!!! tip "Group "
+	Naji: I mostly worked on part 2 and part 4. We divided tasks based on personal preferences, while trying to keep the workload even. Each group member contributed equally. 
+
 """
 
 # ╔═╡ Cell order:
@@ -2184,4 +2199,6 @@ md"""
 # ╟─1e5fb45d-4ad0-4d65-9791-281474645317
 # ╟─0a667e3e-1b04-4d22-a3f3-f8d0a9df43bd
 # ╟─9602aa11-8061-4820-ae4f-8b5985863fb8
+# ╠═4f14ccfe-7162-4654-89f0-56ae6252a975
 # ╟─e589d763-216e-4d07-8c42-201cf7020c93
+# ╠═05da115b-35c9-4919-bdbf-eaacf5df7e96
