@@ -31,9 +31,6 @@ begin
 	using Plots
 	using ForwardDiff
 	using Serialization
-
-	#custom
-	include("scripts/heavy_func.jl")
 end
 
 # ╔═╡ f4c6046e-a366-409a-abeb-02522ea51347
@@ -320,15 +317,7 @@ In an actual application we would now run `relax_batio3_full` to relax the full 
 """
 
 # ╔═╡ e06f1089-56fe-409d-bd87-beb9895add85
-mingeo = run_or_load(
-    relax_batio3_a, 
-    p_experiment; 
-    Ecut = Ecut, 
-    kgrid = kgrid, 
-    pseudopotentials = pseudopotentials, 
-    functionals = functionals,
-    name="example_mingeo"
-)
+mingeo = relax_batio3_a(p_experiment; Ecut, kgrid, pseudopotentials, functionals)
 
 # ╔═╡ f724b839-2d27-45aa-a251-27462124de7f
 relaxed = batio3_tetragonal(; mingeo.p...)
@@ -1044,6 +1033,9 @@ p_PBE_full = plot_full_geom_convergence(PBE_results_full, "PBE")
 # ╔═╡ 5d3e7e23-429b-46ad-84cf-4b6ab5302298
 p_r2SCAN_full = plot_full_geom_convergence(r2SCAN_results_full, "r2SCAN")
 
+# ╔═╡ 92e02be6-19dd-4c33-982d-cf353a2552b1
+only(filter(r -> r.Ecut == 60 && r.nk == 5, PBE_results_full)).p_opt
+
 # ╔═╡ 0fef2253-5875-4294-b717-484725e13baa
 md"""
 !!! tip "Answer 1.2"
@@ -1568,6 +1560,29 @@ end
 plot(E3, abs.(δG3); yscale=:log10, marker=:o, label=plabels,
      xlabel="Ecut (Ha)", ylabel="|δG|", title="|δG(p)|")
 
+# ╔═╡ 0fff299f-66e9-41f4-8b45-553be06f0dd5
+md"""
+!!! tip "Answer 3.1"
+    **Setup**
+
+    We relaxed BaTiO₃ with PBE at cutoffs from 30 to 70 Ha on a fixed 4×4×4 k-grid, with the modified kinetic BlowupCHV turned off. At each relaxed geometry we ran an SCF with the same settings, refined it at Eref = 170 Ha (converged for all Ecuts), and took δG as the corrected gradient minus the gradient at the cutoff.
+
+
+    **How large is δG at Ecut = 30 Ha?**
+
+    The error is largest in the lattice parameters: about 4e-2 for a and 1e-1 for c/a. The atomic positions are less affected. Hence, at 30 Ha the stress is clearly not converged, even though the forces on the atoms are already fairly accurate.
+
+
+    **How does δG change with the cutoff?**
+
+    It drops quickly, by about three orders of magnitude between 30 and 50 Ha, to between 1e-5 and 1e-4. Beyond 50 Ha it stops decreasing. The likely reason for this behaviour is the SCF and relaxation tolerances rather than the cutoff, since in theory the dicretisation error should keep shrinking.
+
+
+    **Limitations**
+
+    The estimate only covers the error from the cutoff, not from the k-grid, which is why we kept the k-grid fixed.
+"""
+
 # ╔═╡ 8e1288c0-8fea-4200-a2b3-c9012586e982
 md"""
 Knowing $\mathbf{\delta G}$, we can ask how to propagate this error forward towards the structural parameters
@@ -1737,6 +1752,34 @@ begin
          xlabel="Ecut (Ha)", ylabel="|δp|", title="|δp| = |p*'(0)|")
     hline!([0.005]; ls=:dash, color=:black, label="tolerance")
 end
+
+# ╔═╡ ad1fe8a6-320c-4fde-b2a2-e9137dc43754
+md"""
+!!! tip "Answer: Task 3.2"
+    **Setup**
+
+    Using the expression derived above, we computed the Jacobian of the gradient at the relaxed geometry with the numerical forward difference scheme, and solved for the parameter error δp using δG from Task 3.1. We did this for every cutoff from 30 to 70 Ha, and compared δp with the actual error, taken as the difference between the relaxed parameters at each cutoff and at 70 Ha.
+
+
+    **Estimated error at Ecut = 30 Ha and 4×4×4**
+
+    For Ecut = 30 three parameters have the estimated error above the 0.005 tolerance: a (about 0.07), z_O1 (about 0.008) and c/a (about 0.006). So 30 Ha is not enough, which is also what we found in Task 1.2. From 40 Ha on, all parameters are below 1e-3, and from 50 Ha they level off around 1e-5.
+
+
+    **How well does the estimate match the convergence study?**
+
+    At 30 and 40 Ha, the estimated errors agree well with the errors from the Task 1.2 convergence study in terms of magnitude, and they point to the same parameters as the worst ones. At 50 and 60 Ha the comparison carries little information, because the Task 1.2 error is measured against the 70 Ha geometry, so it goes to zero as we approach that reference. At 30 Ha, adding δp moves a and zTi away from the converged values. We think this is because δp comes from a linear step, δp = −J⁻¹δG, and at 30 Ha the conditions for that step are weakest. δG is large (about 1e-1 for c/a), so higher-order terms are not negligible, and the Jacobian itself is computed at the under-converged cutoff. Since the parameters are coupled, the large error in c/a also feeds into the smaller corrections for a and zTi. The estimate still gives the right size of the error, but should not be used as a correction at this cutoff
+
+
+    **Is it worth it in practice?**
+
+    The Jacobian took about 0.6 h, against about 9 h for the full cutoff study, so even with the coarse relaxation and refinement (not timed separately) the estimate is about an order of magnitude cheaper. It is therefore worth it as one relaxation at a low cutoff plus the estimate tells us whether the cutoff is good enough and which parameters limit it. When the estimated error is large, as at 30 Ha, it seems safer to raise the cutoff than to trust the corrected values.
+
+
+    **Limitations**
+
+    The method only covers the cutoff error, not the k-grid error. It is a first-order estimate, so it becomes unreliable when the error is large, and it assumes the gradient is zero at the relaxed geometry, so it needs a well-converged relaxation. Our reference for the actual error is 70 Ha, so the comparison is only meaningful at the lower cutoffs.
+"""
 
 # ╔═╡ f5a5651c-5fc7-4a6c-a051-823a4d2db05e
 md"""
@@ -2048,7 +2091,7 @@ md"""
 # ╟─c93bab99-81f2-4e28-adb6-33c890644ac7
 # ╠═9c630c72-27fb-4d46-a1fa-44802f12553d
 # ╟─4bd0d4f5-de56-4a8e-9c4d-36004073c411
-# ╠═a48ace23-d7e9-416d-bfac-ab3f636e0cd8
+# ╟─a48ace23-d7e9-416d-bfac-ab3f636e0cd8
 # ╟─9e431fe5-7b7c-4217-bbf3-861f3f6a0a2a
 # ╠═a78e1830-f205-4f7b-9d68-3d183af311ae
 # ╟─52f0babb-6ed4-4687-a2ed-27cb777a9482
@@ -2098,12 +2141,13 @@ md"""
 # ╠═cca24193-78d3-47df-a6a0-a3498f2e886e
 # ╠═38b11217-8d64-43bb-bf48-ce25a1c3f175
 # ╠═5d3e7e23-429b-46ad-84cf-4b6ab5302298
+# ╠═92e02be6-19dd-4c33-982d-cf353a2552b1
 # ╟─0fef2253-5875-4294-b717-484725e13baa
 # ╟─0628298f-2755-4be3-9d80-10ffd862f4c6
-# ╠═bd40d8f5-4376-4c55-a6a0-5ba87a42518a
-# ╠═551581a6-1e93-4e7b-9dd9-097aa753d702
-# ╠═e431bf8e-7cde-4a09-8e4a-089d635bfea4
-# ╠═6d7c5cb5-8951-4148-854c-23a68a565fe9
+# ╟─bd40d8f5-4376-4c55-a6a0-5ba87a42518a
+# ╟─551581a6-1e93-4e7b-9dd9-097aa753d702
+# ╟─e431bf8e-7cde-4a09-8e4a-089d635bfea4
+# ╟─6d7c5cb5-8951-4148-854c-23a68a565fe9
 # ╟─82f11096-2fff-4ecf-b8fd-b514474c793c
 # ╟─2469deb7-c537-47cd-9430-ff7643c9e279
 # ╟─77289233-8009-4e39-b91c-f3ac94a65086
@@ -2126,15 +2170,15 @@ md"""
 # ╠═1b6bc6c4-d62d-4f81-bbb5-948d6be1bd39
 # ╠═c2942550-427f-4c71-af72-f468d7d4bb26
 # ╟─eba3e75e-ba36-4d26-9399-07f681e6e4d1
-# ╠═055d2b4e-6bea-41ee-a9b7-1c5e1eea6587
 # ╠═07abf477-595f-4939-8217-3a83cb24c24d
 # ╠═af9660d4-d88c-4d8c-b7f2-ba4c207d9367
-# ╠═98069eca-c0cc-4a3c-b000-e7e6854790f2
+# ╟─98069eca-c0cc-4a3c-b000-e7e6854790f2
 # ╟─4ed1f9ed-d404-4a1c-8613-652d1cdf9af5
 # ╟─8ec195ed-3d64-4260-bfd3-94b6c985db7d
 # ╠═2d2375bd-7575-48b9-86ba-6960c0954915
 # ╟─6ff5fa3c-136c-4f6b-a56c-29dea1b09262
 # ╟─0cf5d9e3-e13e-4e4b-8660-14d4c7670fdc
+# ╠═055d2b4e-6bea-41ee-a9b7-1c5e1eea6587
 # ╠═e221fb8e-dcf0-405a-9723-ce1ff95a8306
 # ╠═8293b54b-d119-4fba-a337-b69efadf0ea6
 # ╠═2c7fc9a6-9ff0-47ba-9731-19c63f47d5dc
@@ -2153,12 +2197,14 @@ md"""
 # ╠═85c743a6-3b7b-4c7b-985e-f7ae23124406
 # ╠═66c698ff-01f0-42af-92ad-c239b7724b29
 # ╠═ac392c67-9400-4cd1-98ec-cf98a4f8d938
+# ╟─0fff299f-66e9-41f4-8b45-553be06f0dd5
 # ╟─8e1288c0-8fea-4200-a2b3-c9012586e982
 # ╟─a2468c41-f331-42a9-a3ce-7efdccb826d3
 # ╠═b47f2384-95b0-478d-b056-e82ee4d13aca
 # ╠═481c325f-6fe2-45dc-a7cf-0f011fec4269
 # ╠═4b6d54d2-008c-4dcd-b93c-388438ffe892
 # ╠═aa258a14-ecee-4c61-adfa-6f9b3bd9a11a
+# ╟─ad1fe8a6-320c-4fde-b2a2-e9137dc43754
 # ╟─f5a5651c-5fc7-4a6c-a051-823a4d2db05e
 # ╟─2cff4248-4425-4d88-a52a-cb8e6db6e042
 # ╟─b92cb13e-564c-47c0-9ef9-8ead35870f0d

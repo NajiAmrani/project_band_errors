@@ -8,7 +8,9 @@ using LineSearches
 using Plots
 using Unitful
 using UnitfulAtomic
+using JLD2
 
+include("BaTiO3_tetragonal.jl")
 include("KnBO3_tetragonal.jl")
 include("PbTiO3_tetragonal.jl")
 include("perovskite_energy_and_gradient.jl")
@@ -26,11 +28,12 @@ function main()
     p_kn = ComponentVector(a=7.551, c_over_a=1.017, z_Ti=0.482, z_O1=0.022, z_O2=0.526)
 
     # Inserisci qui i parametri convergenti trovati nella Task 1.1
-    Ecut_fine  = "qui inserire il proprio Ecut_fine"
-    kgrid_fine = "qui inserire il proprio kgrid_fine"
+    Ecut_fine  = 60
+    kgrid_fine = (4, 4, 4)
 
     # Inserisci qui la geometria di riferimento rilassata dalla Task 1.2 solo per BaTiO3
-    p_ref_batio3 = "qui inserire il proprio p_ref per BaTiO3"
+    p_ref_batio3 = ComponentVector(a=7.53211, c_over_a=1.05686, z_Ti=0.517951, z_O1=0.947548, 		z_O2=0.469399)
+
 
     common_kw = (;
         Ecut_fine,
@@ -45,16 +48,19 @@ function main()
         pseudopotentials = PseudoFamily("dojo.nc.sr.pbe.v0_4_1.standard.upf"),
     )
 
+    outdir = joinpath(@__DIR__, "..", "..", "results", "task5")
+    mkpath(outdir)
+
     # BaTiO3: include anche il confronto con p_ref_batio3 nel terzo pannello
     fig_batio3 = compare_strategies(p_exp; p_reference=p_ref_batio3, perovskite=:BaTiO3, common_kw...)
-    savefig(fig_batio3, "compare_BaTiO3.png")
+    savefig(fig_batio3, joinpath(outdir, "compare_BaTiO3.png"))
 
     # PbTiO3 e KNbO3: niente p_reference, viene stampato solo il layout a 2 pannelli
     fig_pbtio3 = compare_strategies(p_pb; perovskite=:PbTiO3, common_kw...)
-    savefig(fig_pbtio3, "compare_PbTiO3.png")
+    savefig(fig_pbtio3, joinpath(outdir, "compare_PbTiO3.png"))
 
     fig_knbo3  = compare_strategies(p_kn; perovskite=:KNbO3, common_kw...)
-    savefig(fig_knbo3,  "compare_KNbO3.png")
+    savefig(fig_knbo3,  joinpath(outdir, "compare_KNbO3.png"))
 
     return (; fig_batio3, fig_pbtio3, fig_knbo3)
 end

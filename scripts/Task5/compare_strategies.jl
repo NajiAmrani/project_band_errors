@@ -1,3 +1,17 @@
+using JLD2
+
+# Plain numbers only, so the file loads later without Optim/DFTK types
+function run_summary(p_opt, res_c, res_f, t_c, t_f, t_tot, p_reference)
+    (; p_fine         = collect(p_opt),
+       p_coarse       = collect(res_c.p),
+       iters_coarse   = Optim.iterations(res_c.optim_result),
+       iters_fine     = Optim.iterations(res_f.optim_result),
+       f_calls_fine   = Optim.f_calls(res_f.optim_result),
+       converged_fine = Optim.converged(res_f.optim_result),
+       t_coarse = t_c, t_fine = t_f, t_total = t_tot,
+       err_ref  = isnothing(p_reference) ? NaN : maximum(abs, p_opt - p_reference))
+end
+
 function compare_strategies(p0::ComponentVector;
         Ecut_fine, kgrid_fine,
         Ecut_coarse=30, kgrid_coarse=(2, 2, 2),
@@ -8,6 +22,11 @@ function compare_strategies(p0::ComponentVector;
         functionals=PBE(),
         pseudopotentials=PseudoFamily("dojo.nc.sr.pbe.v0_4_1.standard.upf"),
         perovskite=:BaTiO3)
+	
+    mkpath(joinpath(@__DIR__, "..", "..", "results", "task5"))
+    save_file = joinpath(@__DIR__, "..", "..", "results", "task5",
+                         "compare_$(perovskite)_E$(Ecut_fine)_k$(kgrid_fine[1]).jld2")
+    rows = NamedTuple[]
 
     has_ref = (perovskite == :BaTiO3) && !isnothing(p_reference)
 
@@ -106,6 +125,16 @@ function compare_strategies(p0::ComponentVector;
 
             push!(times_prec, t_tot3)
             push!(iters_prec, res_f3.optim_result.iterations)
+
+	    push!(rows, (; perovskite, case = base_label, ratio, tol_coarse,
+            stage1_Ecut, stage1_kgrid, Ecut_fine, kgrid_fine,
+            standard  = run_summary(p_opt1, res_c1, res_f1, t_c1, t_f1, t_tot1, p_reference),
+            adaptive  = run_summary(p_opt2, res_c2, res_f2, t_c2, t_f2, t_tot2, p_reference),
+            adp_prec  = run_summary(p_opt3, res_c3, res_f3, t_c3, t_f3, t_tot3, p_reference),
+            p0 = collect(p0),
+            p_reference = isnothing(p_reference) ? nothing : collect(p_reference)))
+            jldsave(save_file; rows)
+            @info "Saved $(length(rows)) rows to $save_file"
 
             # Errors relative to p_reference (only when perovskite == :BaTiO3)
             if has_ref
